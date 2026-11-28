@@ -6,6 +6,27 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; le
 
 Version anglaise : [CHANGELOG_en.md](CHANGELOG_en.md)
 
+## [0.15.25] — 2026-11-28
+
+### Corrigé
+- **Écran noir sans aucune explication dans le journal.** La sortie de Gamescope
+  n'était recopiée dans `gaming-session.log` qu'à sa fermeture : quand la
+  session restait bloquée, le journal s'arrêtait sur `lancement : gamescope …`.
+  - Elle est maintenant recopiée **en direct** (`tee`), donc lisible même si la
+    session est tuée.
+  - Le journal note aussi `script de session : PS5 Fedora Manager <version>`,
+    `XDG_SESSION_TYPE` / `XDG_SESSION_ID`, `gamescope --version`, le terminal
+    virtuel actif et les processus qui tiennent `/dev/dri/card0`.
+  - Si Gamescope tourne mais qu'aucun processus Steam n'existe après 45 s, la
+    session l'écrit (`aucun processus Steam apres 45 s …`) avec `ps`.
+
+### Modifié
+- **Plus de MangoApp par défaut** : `--mangoapp` n'est ajouté que si
+  `PS5_GAMING_MANGOAPP=1`. En mode Steam (`-e`), Gamescope impose `no_display`
+  dans la configuration MangoHud, ce qui fait planter MangoApp en boucle
+  (clignotement, écran noir) sur plusieurs builds. L'overlay reste disponible
+  sur demande, avec le paquet rpm uniquement.
+
 ## [0.15.24] — 2026-11-28
 
 ### Corrigé

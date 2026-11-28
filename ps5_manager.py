@@ -41,7 +41,7 @@ from typing import Any, Callable, Optional
 # ------------------------------------------------------------------------------
 APP_ID = "io.github.nexgen999.Ps5Manager"
 APP_NAME = "PS5 Fedora Manager"
-APP_VERSION = "0.15.24"
+APP_VERSION = "0.15.25"
 INSTALL_DIR = "/opt/ps5-manager"
 REPO_URL = os.environ.get(
     "PS5_MANAGER_REPO", "https://github.com/nexgen999/ps5-fedora-manager.git"
@@ -156,6 +156,7 @@ if ! { mkdir -p "$(dirname "$LOG")" 2>/dev/null && : >>"$LOG" 2>/dev/null; }; th
 fi
 exec >>"$LOG" 2>&1
 printf '\n=== %s : session Gaming (%s) ===\n' "$(date '+%F %T')" "__SESSION_LABEL__"
+echo "script de session : PS5 Fedora Manager __SESSION_VERSION__"
 
 NEXT="$HOME/.cache/ps5-manager/next-session"
 mkdir -p "$(dirname "$NEXT")" 2>/dev/null || true
@@ -307,17 +308,34 @@ else
   echo "HDR/DTM : inactif (${HDR_REASON:-non disponible}) : sortie SDR 8 bits"
 fi
 
-# --mangoapp precharge MangoApp dans le processus lance par Gamescope : un
-# Flatpak filtre LD_PRELOAD, l'option n'aurait aucun effet (on la reserve au
-# paquet rpm).
-FLAGS=()
-if [ "${STEAM_CMD[0]}" = "steam" ] && command -v mangoapp >/dev/null 2>&1; then
-  FLAGS=(--mangoapp)
+# --mangoapp n'est plus ajoute d'office : en mode Steam (-e), Gamescope impose
+# « no_display » a la configuration MangoHud, ce qui fait planter MangoApp en
+# boucle sur plusieurs builds (flicker, ecran noir, Steam qui ne s'affiche pas).
+# L'overlay reste disponible avec PS5_GAMING_MANGOAPP=1 (Steam rpm seulement :
+# un Flatpak filtre LD_PRELOAD).
+BASE_FLAGS=()
+if [ "${PS5_GAMING_MANGOAPP:-}" = "1" ] && [ "${STEAM_CMD[0]}" = "steam" ] && \
+   command -v mangoapp >/dev/null 2>&1; then
+  BASE_FLAGS=(--mangoapp)
+  echo "--mangoapp demande par PS5_GAMING_MANGOAPP=1"
 else
-  echo "--mangoapp non utilise (Steam Flatpak ou mangoapp absent)"
+  echo "--mangoapp non utilise (PS5_GAMING_MANGOAPP=1 pour l'activer)"
 fi
+FLAGS=("${BASE_FLAGS[@]}")
 if [ "${#HDR_FLAGS[@]}" -gt 0 ]; then
   FLAGS+=("${HDR_FLAGS[@]}")
+fi
+
+# Contexte de lancement : ces lignes suffisent a identifier une session bloquee
+# sans sortie de Gamescope (mauvais terminal, DRM deja pris, session logind
+# absente, build different de Gamescope).
+echo "environnement : XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-?} XDG_SESSION_ID=${XDG_SESSION_ID:-?} XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-?}"
+echo "gamescope : $(timeout 5 gamescope --version 2>&1 | head -n 1)"
+if [ -r /sys/class/tty/tty0/active ]; then
+  echo "terminal actif : $(cat /sys/class/tty/tty0/active 2>/dev/null)"
+fi
+if command -v fuser >/dev/null 2>&1 && [ -n "${DRM_OK:-}" ]; then
+  echo "processus sur ${DRM_OK} : $(fuser "${DRM_OK}" 2>/dev/null | tr -s ' ' || echo aucun)"
 fi
 
 DBUS_WRAP=""
@@ -335,8 +353,17 @@ fi
 # necessaire ; Gamescope echoue alors chaque composition et reste bloque sans
 # rien afficher. Au-dela de 20 echecs d'affilee, on l'arrete pour rendre la
 # main au bureau avec une consigne au lieu de laisser un ecran noir.
+# La sortie de Gamescope est recopiee en direct dans le journal (tee) : un
+# ecran noir sans message reste ainsi diagnostiqable, meme si la session est
+# tuee avant la fin de Gamescope.
 # OPT_ERR signale que Gamescope a refuse une option de la ligne de commande,
 # FAST_FAIL qu'il est sorti en erreur aussitot (HDR refuse par le pilote).
+steam_running() {
+  command -v pgrep >/dev/null 2>&1 || return 0
+  pgrep -x steam >/dev/null 2>&1 && return 0
+  pgrep -f 'com.valvesoftware.Steam' >/dev/null 2>&1 && return 0
+  return 1
+}
 BLACK=""
 OPT_ERR=""
 FAST_FAIL=""
@@ -357,11 +384,17 @@ run_gamescope() {
     if [ "$RC" -ne 0 ] && [ "$(( $(date +%s) - t0 ))" -le 10 ]; then FAST_FAIL=1; fi
     return 0
   fi
-  "${cmd[@]}" >>"$glog" 2>&1 </dev/null &
+  "${cmd[@]}" > >(tee -a "$glog" >>"$LOG") 2>&1 </dev/null &
   gpid=$!
   (
+    i=0
     while kill -0 "$gpid" 2>/dev/null; do
       sleep 5
+      i=$((i + 1))
+      if [ "$i" -eq 9 ] && ! steam_running; then
+        echo "aucun processus Steam apres 45 s : Gamescope tourne mais Steam ne demarre pas" >>"$LOG"
+        ps -o pid,stat,etime,comm -C steam,gamescope >>"$LOG" 2>/dev/null || true
+      fi
       n=$(grep -c 'Failed to prepare 1-layer flip' "$glog" 2>/dev/null || true)
       [ "${n:-0}" -ge 20 ] 2>/dev/null || continue
       echo "ecran noir : Gamescope echoue a afficher le mode choisi (HDR 10 bits ?)" >>"$glog"
@@ -375,7 +408,7 @@ run_gamescope() {
   wait "$gpid"
   RC=$?
   kill "$wpid" 2>/dev/null || true
-  cat "$glog"
+  sleep 1
   if grep -q 'ecran noir : Gamescope' "$glog" 2>/dev/null; then BLACK=1; fi
   if grep -qiE 'unrecognized option|unknown option|invalid option' "$glog" 2>/dev/null; then OPT_ERR=1; fi
   rm -f "$glog"
@@ -393,10 +426,7 @@ if [ "${#HDR_FLAGS[@]}" -gt 0 ] && { [ -n "$OPT_ERR" ] || [ -n "$BLACK" ] || [ -
   fi
   echo "HDR/DTM : desactive (Gamescope n'a pas demarre avec ${HDR_FLAGS[*]}) : relance en SDR 8 bits"
   HDR_FLAGS=()
-  FLAGS=()
-  if [ "${STEAM_CMD[0]}" = "steam" ] && command -v mangoapp >/dev/null 2>&1; then
-    FLAGS=(--mangoapp)
-  fi
+  FLAGS=("${BASE_FLAGS[@]}")
   run_gamescope "${FLAGS[@]}"
 elif [ -n "$OPT_ERR" ]; then
   echo "Gamescope a refuse une option de la ligne de commande (voir ci-dessus) : verifie la version de gamescope"
@@ -873,6 +903,7 @@ def _gaming_script(kind: str) -> str:
         .replace("__AUTOLOGIN_BLOCK__", _gaming_autologin_block())
         .replace("__SCALING_BLOCK__", _gaming_scaling_block())
         .replace("__STEAM_RPM_BLOCK__", _gaming_steam_rpm_block())
+        .replace("__SESSION_VERSION__", APP_VERSION)
     )
 
 
@@ -1419,16 +1450,17 @@ if hasattr(Adw, "AccentColor"):
 # Notes de version localisées (Adw.AboutDialog n'accepte que p, ul, ol, li, a)
 # ------------------------------------------------------------------------------
 _RELEASE_NOTES_TITLE = {
-    "fr": "Nouveautés de la 0.15.24",
-    "en": "What is new in 0.15.24",
-    "es": "Novedades de la 0.15.24",
-    "it": "Novità della 0.15.24",
-    "de": "Neu in 0.15.24",
-    "pt": "Novidades da 0.15.24",
+    "fr": "Nouveautés de la 0.15.25",
+    "en": "What is new in 0.15.25",
+    "es": "Novedades de la 0.15.25",
+    "it": "Novità della 0.15.25",
+    "de": "Neu in 0.15.25",
+    "pt": "Novidades da 0.15.25",
 }
 
 _RELEASE_NOTES_ITEMS = {
     "fr": [
+        "0.15.25 : le mode Gaming recopie en direct la sortie de Gamescope dans le journal (version, terminal actif, périphérique DRM et son occupant), ne lance plus MangoApp par défaut (PS5_GAMING_MANGOAPP=1 pour l'activer, le mode Steam de Gamescope le faisant planter en boucle) et signale au bout de 45 s un Steam qui ne démarre pas",
         "0.15.24 : le mode Gaming démarre même quand Gamescope refuse le HDR — l'option de tone mapping inverse (--hdr-itm-enabled / --hdr-itm-enable) est reprise telle que ce build l'annonce, et une option refusée, une sortie immédiate ou un écran noir relancent la session en SDR 8 bits au lieu de laisser une erreur",
         "0.15.23 : la session Gaming passe sous KDE Plasma (Fedora 45) avec Steam en paquet rpm, et n'active le HDR/DTM que si le pilote amdgpu, l'écran (EDID) et la bande passante du lien le permettent ; la Logithèque gagne l'option GNOME « Bypass script compatibility »",
         "0.15.22 : session Gaming — un bus D-Bus est fourni à Steam Flatpak (il ne se referme plus aussitôt) et un écran noir HDR rend la main au bureau au lieu de bloquer",
@@ -1471,6 +1503,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : catégorie « Add Fedora Feature » (mobile, imprimantes &amp; scanners)",
     ],
     "en": [
+        "0.15.25: Gaming Mode mirrors Gamescope's output into the log live (version, active virtual terminal, DRM device and its current holder), no longer launches MangoApp by default (PS5_GAMING_MANGOAPP=1 enables it, because Gamescope's Steam mode makes it crash in a loop) and reports a Steam that has not started after 45 s",
         "0.15.24: Gaming Mode now starts even when Gamescope rejects HDR — the inverse tone mapping option (--hdr-itm-enabled / --hdr-itm-enable) is reused exactly as that build advertises it, and a rejected option, an immediate exit or a black screen relaunch the session in 8-bit SDR instead of leaving an error",
         "0.15.23: the Gaming session works on KDE Plasma (Fedora 45) with Steam as an rpm package, and only enables HDR/DTM when the amdgpu driver, the display (EDID) and the link bandwidth allow it; the app store gains the GNOME-only “Bypass script compatibility” option",
         "0.15.22: Gaming session — Flatpak Steam now gets a D-Bus session bus (it no longer quits at once) and an HDR black screen hands control back to the desktop instead of hanging",
@@ -1513,6 +1546,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4: “Add Fedora Feature” category (mobile, printers &amp; scanners)",
     ],
     "es": [
+        "0.15.25: el modo Gaming copia en directo la salida de Gamescope al registro (versión, terminal activo, dispositivo DRM y su ocupante), ya no lanza MangoApp por defecto (PS5_GAMING_MANGOAPP=1 para activarlo, porque el modo Steam de Gamescope lo hace fallar en bucle) y avisa tras 45 s si Steam no arranca",
         "0.15.24: el modo Gaming arranca aunque Gamescope rechace HDR — la opción de tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) se reutiliza tal como la anuncia esa compilación, y una opción rechazada, una salida inmediata o una pantalla negra relanzan la sesión en SDR de 8 bits en lugar de dejar un error",
         "0.15.23: la sesión Gaming funciona en KDE Plasma (Fedora 45) con Steam en paquete rpm y solo activa HDR/DTM si el controlador amdgpu, la pantalla (EDID) y el ancho de banda del enlace lo permiten; la tienda añade la opción «Bypass script compatibility» exclusiva de GNOME",
         "0.15.22: sesión Gaming — Steam Flatpak recibe un bus de sesión D-Bus (ya no se cierra de inmediato) y una pantalla negra HDR devuelve al escritorio en vez de quedarse bloqueada",
@@ -1555,6 +1589,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoría «Add Fedora Feature» (móvil, impresoras y escáneres)",
     ],
     "it": [
+        "0.15.25: la modalità Gaming copia in diretta l'output di Gamescope nel registro (versione, terminale attivo, dispositivo DRM e chi lo occupa), non avvia più MangoApp per impostazione predefinita (PS5_GAMING_MANGOAPP=1 per attivarlo, perché la modalità Steam di Gamescope lo fa andare in crash a catena) e segnala dopo 45 s un Steam che non parte",
         "0.15.24: la modalità Gaming si avvia anche quando Gamescope rifiuta l'HDR — l'opzione di tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) viene ripresa esattamente come la dichiara quella build, e un'opzione rifiutata, un'uscita immediata o uno schermo nero rilanciano la sessione in SDR a 8 bit invece di lasciare un errore",
         "0.15.23: la sessione Gaming funziona su KDE Plasma (Fedora 45) con Steam come pacchetto rpm e attiva HDR/DTM solo se il driver amdgpu, lo schermo (EDID) e la larghezza di banda del collegamento lo consentono; lo store aggiunge l'opzione «Bypass script compatibility» riservata a GNOME",
         "0.15.22: sessione Gaming — Steam Flatpak riceve un bus di sessione D-Bus (non si chiude più subito) e uno schermo nero HDR restituisce il desktop invece di bloccarsi",
@@ -1597,6 +1632,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoria «Add Fedora Feature» (mobile, stampanti e scanner)",
     ],
     "de": [
+        "0.15.25: Der Gaming-Modus schreibt die Gamescope-Ausgabe live ins Journal (Version, aktives Terminal, DRM-Gerät und dessen aktueller Besitzer), startet MangoApp nicht mehr standardmäßig (PS5_GAMING_MANGOAPP=1 aktiviert es, weil der Steam-Modus von Gamescope es in einer Schleife abstürzen lässt) und meldet nach 45 s ein Steam, das nicht startet",
         "0.15.24: Der Gaming-Modus startet auch, wenn Gamescope HDR ablehnt — die Option für inverse Tonzuordnung (--hdr-itm-enabled / --hdr-itm-enable) wird genau so übernommen, wie dieser Build sie angibt, und eine abgelehnte Option, ein sofortiger Abbruch oder ein schwarzer Bildschirm starten die Sitzung neu in 8-Bit-SDR statt eine Fehlermeldung zu hinterlassen",
         "0.15.23: Die Gaming-Sitzung läuft unter KDE Plasma (Fedora 45) mit Steam als rpm-Paket und schaltet HDR/DTM nur ein, wenn amdgpu-Treiber, Bildschirm (EDID) und Bandbreite der Verbindung es erlauben; der App-Store erhält die GNOME-Option „Bypass script compatibility“",
         "0.15.22: Gaming-Sitzung — Flatpak-Steam erhält einen D-Bus-Sitzungsbus (beendet sich nicht mehr sofort) und ein schwarzer HDR-Bildschirm gibt den Desktop zurück statt zu hängen",
@@ -1639,6 +1675,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : Kategorie „Add Fedora Feature“ (Mobilgeräte, Drucker &amp; Scanner)",
     ],
     "pt": [
+        "0.15.25: o modo Gaming copia em direto a saída do Gamescope para o registo (versão, terminal ativo, dispositivo DRM e quem o ocupa), já não lança o MangoApp por omissão (PS5_GAMING_MANGOAPP=1 para o ativar, porque o modo Steam do Gamescope fá-lo falhar em ciclo) e avisa ao fim de 45 s se o Steam não arrancar",
         "0.15.24: o modo Gaming arranca mesmo quando o Gamescope recusa HDR — a opção de tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) é reaproveitada tal como esse build a anuncia, e uma opção recusada, uma saída imediata ou um ecrã negro relançam a sessão em SDR de 8 bits em vez de deixar um erro",
         "0.15.23: a sessão Gaming funciona no KDE Plasma (Fedora 45) com o Steam em pacote rpm e só ativa HDR/DTM se o driver amdgpu, o ecrã (EDID) e a largura de banda da ligação o permitirem; a loja ganha a opção «Bypass script compatibility» exclusiva do GNOME",
         "0.15.22: sessão Gaming — o Steam Flatpak passa a ter um bus de sessão D-Bus (já não fecha logo de imediato) e um ecrã negro HDR devolve o ambiente em vez de ficar bloqueado",

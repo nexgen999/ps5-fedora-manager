@@ -7,6 +7,27 @@ does not use Git tags yet, so versions match `APP_VERSION` in `ps5_manager.py`.
 
 French version: [CHANGELOG.md](CHANGELOG.md)
 
+## [0.15.25] — 2026-11-28
+
+### Fixed
+- **Black screen with no explanation in the log.** Gamescope's output was only
+  copied into `gaming-session.log` when it exited, so a session that hung left
+  the log stopping at `lancement : gamescope …`.
+  - It is now mirrored **live** (`tee`), hence readable even when the session is
+    killed.
+  - The log also records `script de session : PS5 Fedora Manager <version>`,
+    `XDG_SESSION_TYPE` / `XDG_SESSION_ID`, `gamescope --version`, the active
+    virtual terminal and the processes holding `/dev/dri/card0`.
+  - When Gamescope runs but no Steam process exists after 45 s, the session
+    says so (`aucun processus Steam apres 45 s …`) with `ps`.
+
+### Changed
+- **No more MangoApp by default**: `--mangoapp` is only added when
+  `PS5_GAMING_MANGOAPP=1`. In Steam mode (`-e`) Gamescope forces `no_display`
+  into the MangoHud configuration, which makes MangoApp crash in a loop
+  (flicker, black screen) on several builds. The overlay stays available on
+  request, with the rpm package only.
+
 ## [0.15.24] — 2026-11-28
 
 ### Fixed

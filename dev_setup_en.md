@@ -140,7 +140,10 @@ Notes:
   `PS5_GAMING_HDR=1` forces HDR, `PS5_GAMING_HDR=0` disables it. If Gamescope
   rejects an HDR option (`unrecognized option`), exits at once or shows a black
   screen, the session relaunches once without HDR
-  (`HDR/DTM : desactive (…) : relance en SDR 8 bits`).
+  (`HDR/DTM : desactive (…) : relance en SDR 8 bits`). `--mangoapp` is only
+  added on request (`PS5_GAMING_MANGOAPP=1`): Gamescope's Steam mode forces
+  `no_display` on MangoHud, which makes MangoApp crash in a loop. Gamescope's
+  output is mirrored live into `gaming-session.log`.
 - **Gaming Mode**: the `steam` session
   (`/usr/share/wayland-sessions/steam.desktop`) runs `/usr/bin/gamescope-session`,
   which runs Gamescope and, once Steam closes, switches the console back to the

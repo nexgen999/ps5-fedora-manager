@@ -57,13 +57,30 @@ working even if the session id changed.
 Steam may be the rpm package (`steam` command) **or** the
 `com.valvesoftware.Steam` Flatpak — the Budgie case, where the rpm does not
 install. The Gaming session picks whichever launcher is available;
-`--mangoapp` is only used with the rpm, since a Flatpak filters `LD_PRELOAD`.
+`--mangoapp` is only used with the rpm, since a Flatpak filters `LD_PRELOAD`,
+and only on request: `PS5_GAMING_MANGOAPP=1`. In Steam mode (`-e`) Gamescope
+forces `no_display` into the MangoHud configuration, which makes MangoApp crash
+in a loop (flicker, black screen) on several builds, so the overlay is off by
+default.
 
 A Flatpak needs a **D-Bus session bus**: on a TTY, logind creates
 `/run/user/<uid>/bus` without exporting it, and the sandbox used to quit at
 once (`Primary child shut down`). The session now exports it itself (falling
 back to `dbus-run-session` when none exists) and logs the bus used as well as
 Gamescope's full command line.
+
+## Live log
+
+Gamescope's output is mirrored **live** into
+`/var/log/ps5-manager/gaming-session.log` (`tee` of the temporary file), so a
+black screen stays diagnosable even when the session is killed. Before the
+launch the log also records:
+
+- the `script de session : PS5 Fedora Manager <version>` marker;
+- `XDG_SESSION_TYPE`, `XDG_SESSION_ID`, `XDG_RUNTIME_DIR` and the active virtual
+  terminal (`/sys/class/tty/tty0/active`);
+- the Gamescope version and the processes holding `/dev/dri/card0`;
+- `aucun processus Steam apres 45 s …` when Gamescope runs without Steam.
 
 ## KDE Plasma (Fedora 45) and Steam as an RPM
 
@@ -160,6 +177,7 @@ happened — `steam introuvable`, `aucun /dev/dri/card* lisible` or
 | Black screen then “affichage impossible” | Steam enabled HDR at 4K60: `HDR output enabled` followed by `Failed to prepare 1-layer flip` means the link has no 10-bit bandwidth. In Steam: *Settings > Display* → turn HDR off, then start Gaming Mode again |
 | Flatpak Steam quits at once | the sandbox needs a D-Bus session bus: the session exports `unix:path=/run/user/<uid>/bus` (or falls back to `dbus-run-session`); check the `bus de session` line in the log |
 | `HDR/DTM : inactif` while the display is HDR | HDR is only enabled on amdgpu, with an HDR EDID and outside 4K/60: check the `pilote :` line and the reason in brackets; `PS5_GAMING_HDR=1` forces a try |
+| Black screen and a log stopping at “lancement : gamescope …” | Gamescope's output is now mirrored live: start Gaming Mode again and re-read the log. Check `terminal actif :` (Gamescope must run on the session's terminal), `processus sur /dev/dri/card0 :` (no other process may hold the card) and `gamescope :` (build version) |
 | `gamescope: unrecognized option` with HDR | the installed build rejects the HDR options: the log shows `HDR/DTM : desactive (…)` then a second `lancement : gamescope …` line without HDR — that is the intended 8-bit SDR fallback. The inverse tone mapping name is taken from `gamescope --help`; check the version with `gamescope --version` |
 | Washed-out or white picture in HDR | the tone mapping does not match the display: restart with `PS5_GAMING_HDR=0` (SDR) and leave HDR off in Steam |
 | Steam rpm missing on KDE Plasma | re-run the Gaming mode install (RPM Fusion + `steam`) or install Steam from the app store, then check `Steam rpm : …` in the log |
