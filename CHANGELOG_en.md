@@ -7,6 +7,22 @@ does not use Git tags yet, so versions match `APP_VERSION` in `ps5_manager.py`.
 
 French version: [CHANGELOG.md](CHANGELOG.md)
 
+## [0.15.26] — 2026-11-28
+
+### Fixed
+- **Switching desktop ↔ Gaming went through the login screen** (password and
+  session choice every time).
+  - SDDM is now configured with `Relogin=true`: it logs the user back in **as
+    soon as the session ends**, with no display-manager restart and no login
+    screen.
+  - `switch-session` waits for the new session to be really active (`user`
+    class) and only restarts the display manager when it does not appear after
+    12 s; `session-switch.log` records which path was taken (`auto-connexion`
+    or `auto-connexion sans effet`).
+- **Loop guard**: three Gaming session starts within 90 s return to the desktop
+  (`3 demarrages en 90 s …`), so a session that fails immediately no longer
+  loops now that re-login is automatic.
+
 ## [0.15.25] — 2026-11-28
 
 ### Fixed

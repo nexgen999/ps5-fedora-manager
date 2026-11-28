@@ -82,6 +82,19 @@ launch the log also records:
 - the Gamescope version and the processes holding `/dev/dri/card0`;
 - `aucun processus Steam apres 45 s …` when Gamescope runs without Steam.
 
+## Switching desktop ↔ Gaming without a password
+
+SDDM is configured in `/etc/sddm.conf.d/zz-ps5-manager-autologin.conf` with
+`Relogin=true`: as soon as the current session ends, SDDM logs the user back in
+on the requested session, so **no login screen and no session choice**.
+`switch-session` writes the target session, ends the current one and waits up to
+12 s for it to reappear (`loginctl`, `user` class); it only restarts the display
+manager as a last resort, and `session-switch.log` records which path was taken
+(`auto-connexion` or `auto-connexion sans effet`).
+
+To avoid a loop when the Gaming session fails immediately, three starts within
+90 s return to the desktop (`3 demarrages en 90 s …` in `gaming-session.log`).
+
 ## KDE Plasma (Fedora 45) and Steam as an RPM
 
 On KDE Plasma the Gaming session uses the **rpm package** `steam` (RPM Fusion
@@ -177,6 +190,7 @@ happened — `steam introuvable`, `aucun /dev/dri/card* lisible` or
 | Black screen then “affichage impossible” | Steam enabled HDR at 4K60: `HDR output enabled` followed by `Failed to prepare 1-layer flip` means the link has no 10-bit bandwidth. In Steam: *Settings > Display* → turn HDR off, then start Gaming Mode again |
 | Flatpak Steam quits at once | the sandbox needs a D-Bus session bus: the session exports `unix:path=/run/user/<uid>/bus` (or falls back to `dbus-run-session`); check the `bus de session` line in the log |
 | `HDR/DTM : inactif` while the display is HDR | HDR is only enabled on amdgpu, with an HDR EDID and outside 4K/60: check the `pilote :` line and the reason in brackets; `PS5_GAMING_HDR=1` forces a try |
+| Switching asks for the password and the session | SDDM must have `Relogin=true` in `/etc/sddm.conf.d/zz-ps5-manager-autologin.conf`: re-run the Gaming mode install, then check `session-switch.log` (`auto-connexion` or `redemarrage de sddm`) |
 | Black screen and a log stopping at “lancement : gamescope …” | Gamescope's output is now mirrored live: start Gaming Mode again and re-read the log. Check `terminal actif :` (Gamescope must run on the session's terminal), `processus sur /dev/dri/card0 :` (no other process may hold the card) and `gamescope :` (build version) |
 | `gamescope: unrecognized option` with HDR | the installed build rejects the HDR options: the log shows `HDR/DTM : desactive (…)` then a second `lancement : gamescope …` line without HDR — that is the intended 8-bit SDR fallback. The inverse tone mapping name is taken from `gamescope --help`; check the version with `gamescope --version` |
 | Washed-out or white picture in HDR | the tone mapping does not match the display: restart with `PS5_GAMING_HDR=0` (SDR) and leave HDR off in Steam |

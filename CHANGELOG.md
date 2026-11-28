@@ -6,6 +6,23 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; le
 
 Version anglaise : [CHANGELOG_en.md](CHANGELOG_en.md)
 
+## [0.15.26] — 2026-11-28
+
+### Corrigé
+- **La bascule bureau ↔ Gaming passait par l'écran de connexion** (mot de passe
+  et choix de session à refaire à chaque fois).
+  - SDDM est maintenant configuré en `Relogin=true` : il reconnecte
+    l'utilisateur **dès la fin de la session**, sans redémarrage du gestionnaire
+    ni écran de connexion.
+  - `switch-session` attend que la nouvelle session soit réellement active
+    (classe `user`) et ne redémarre le gestionnaire de connexion que si elle
+    n'apparaît pas après 12 s ; `session-switch.log` dit lequel des deux chemins
+    a été suivi (`auto-connexion` ou `auto-connexion sans effet`).
+- **Garde-fou anti-boucle** : trois démarrages de la session Gaming en 90 s
+  renvoient au bureau (`3 demarrages en 90 s …`), pour qu'une session qui
+  échoue aussitôt ne tourne pas en boucle maintenant que la reconnexion est
+  automatique.
+
 ## [0.15.25] — 2026-11-28
 
 ### Corrigé

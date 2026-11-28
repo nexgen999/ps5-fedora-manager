@@ -41,7 +41,7 @@ from typing import Any, Callable, Optional
 # ------------------------------------------------------------------------------
 APP_ID = "io.github.nexgen999.Ps5Manager"
 APP_NAME = "PS5 Fedora Manager"
-APP_VERSION = "0.15.25"
+APP_VERSION = "0.15.26"
 INSTALL_DIR = "/opt/ps5-manager"
 REPO_URL = os.environ.get(
     "PS5_MANAGER_REPO", "https://github.com/nexgen999/ps5-fedora-manager.git"
@@ -169,6 +169,27 @@ switch_to() {
     sudo -n /usr/local/bin/switch-session "$1" >/dev/null 2>&1 || true
   fi
 }
+
+# Garde-fou anti-boucle : le gestionnaire de connexion reconnecte la session
+# automatiquement (SDDM Relogin=true). Une session qui echoue juste apres son
+# demarrage serait donc relancee sans fin : trois demarrages en 90 s renvoient
+# au bureau.
+STARTS="$HOME/.cache/ps5-manager/gaming-starts"
+NOW=$(date +%s)
+mkdir -p "$(dirname "$STARTS")" 2>/dev/null || true
+: > "$STARTS.tmp" 2>/dev/null || true
+if [ -f "$STARTS" ]; then
+  awk -v n="$NOW" '$1 >= n - 90' "$STARTS" >> "$STARTS.tmp" 2>/dev/null || true
+fi
+printf '%s\n' "$NOW" >> "$STARTS.tmp" 2>/dev/null || true
+mv -f "$STARTS.tmp" "$STARTS" 2>/dev/null || true
+COUNT=$(wc -l < "$STARTS" 2>/dev/null || echo 0)
+if [ "${COUNT:-0}" -ge 3 ] 2>/dev/null; then
+  echo "3 demarrages en 90 s : la session Gaming echoue en boucle, retour au bureau"
+  rm -f "$STARTS"
+  switch_to desktop
+  exit 1
+fi
 
 if ! command -v gamescope >/dev/null 2>&1; then
   echo "gamescope introuvable : retour au bureau"
@@ -618,7 +639,9 @@ fi
 case "$DM" in
   sddm)
     mkdir -p /etc/sddm.conf.d
-    printf '[Autologin]\nUser=%s\nSession=%s\nRelogin=false\n' "$U" "$TARGET" \
+    # Relogin=true : la bascule ne passe pas par l'ecran de connexion, SDDM
+    # reconnecte l'utilisateur des la fin de la session courante.
+    printf '[Autologin]\nUser=%s\nSession=%s\nRelogin=true\n' "$U" "$TARGET" \
       > /etc/sddm.conf.d/zz-ps5-manager-autologin.conf
     ;;
   lightdm)
@@ -664,7 +687,9 @@ PY
     ;;
 esac
 
-# 3. Fermeture de la session courante (laisse le DRM libre pour Gamescope)
+# 3. Fermeture de la session courante (laisse le DRM libre pour Gamescope).
+#    Avec Relogin=true, SDDM reconnecte aussitot l'utilisateur sur la session
+#    demandee : pas d'ecran de connexion, pas de mot de passe.
 loginctl terminate-user "$U" >/dev/null 2>&1 || true
 i=0
 while [ "$i" -lt 20 ]; do
@@ -674,10 +699,27 @@ while [ "$i" -lt 20 ]; do
   sleep 0.5
   i=$((i + 1))
 done
-sleep 1
 
-# 4. Redemarrage du gestionnaire de connexion sur la nouvelle session
-if ! systemctl restart "$DM" >/dev/null 2>&1; then
+# 4. La session demandee doit reapparaitre toute seule (auto-connexion).
+#    Sinon le gestionnaire est redemarre, et le journal dit lequel des deux
+#    chemins a ete suivi.
+i=0
+while [ "$i" -lt 24 ]; do
+  for sid in $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3 == u {print $1}'); do
+    if [ "$(loginctl show-session "$sid" -p Class --value 2>/dev/null)" = "user" ]; then
+      log_msg "session $TARGET demarree par $DM (auto-connexion)"
+      echo "session $TARGET active (bureau $DESKTOP_SESSION, gestionnaire $DM)"
+      exit 0
+    fi
+  done
+  sleep 0.5
+  i=$((i + 1))
+done
+log_msg "auto-connexion sans effet apres 12 s : redemarrage de $DM"
+if systemctl restart "$DM" >/dev/null 2>&1; then
+  log_msg "redemarrage de $DM demande"
+else
+  log_msg "redemarrage de $DM impossible : relancer la session a la main"
   systemctl start "$DM" >/dev/null 2>&1 || true
 fi
 echo "session $TARGET demandee (bureau $DESKTOP_SESSION, gestionnaire $DM)"
@@ -778,7 +820,10 @@ def _gaming_autologin_block() -> str:
         return r"""step "SDDM : auto-connexion de $U"
 mkdir -p /etc/sddm.conf.d
 SDDM_CONF="/etc/sddm.conf.d/zz-ps5-manager-autologin.conf"
-printf '[Autologin]\nUser=%s\nSession=steam\nRelogin=false\n' "$U" > "$SDDM_CONF"
+# Relogin=true : SDDM reconnecte l'utilisateur des que sa session se termine,
+# pas seulement au demarrage. Sans cela, chaque bascule bureau <-> Gaming
+# laisse l'ecran de connexion (mot de passe et choix de la session).
+printf '[Autologin]\nUser=%s\nSession=steam\nRelogin=true\n' "$U" > "$SDDM_CONF"
 chmod 644 "$SDDM_CONF"
 """
     if DISPLAY_MANAGER == "lightdm":
@@ -1450,16 +1495,17 @@ if hasattr(Adw, "AccentColor"):
 # Notes de version localisées (Adw.AboutDialog n'accepte que p, ul, ol, li, a)
 # ------------------------------------------------------------------------------
 _RELEASE_NOTES_TITLE = {
-    "fr": "Nouveautés de la 0.15.25",
-    "en": "What is new in 0.15.25",
-    "es": "Novedades de la 0.15.25",
-    "it": "Novità della 0.15.25",
-    "de": "Neu in 0.15.25",
-    "pt": "Novidades da 0.15.25",
+    "fr": "Nouveautés de la 0.15.26",
+    "en": "What is new in 0.15.26",
+    "es": "Novedades de la 0.15.26",
+    "it": "Novità della 0.15.26",
+    "de": "Neu in 0.15.26",
+    "pt": "Novidades da 0.15.26",
 }
 
 _RELEASE_NOTES_ITEMS = {
     "fr": [
+        "0.15.26 : la bascule bureau ↔ Gaming ne passe plus par l'écran de connexion — SDDM est configuré en Relogin=true (reconnexion dès la fin de la session) et switch-session vérifie que la nouvelle session démarre avant de redémarrer le gestionnaire, avec un garde-fou qui renvoie au bureau si la session Gaming échoue trois fois en 90 s",
         "0.15.25 : le mode Gaming recopie en direct la sortie de Gamescope dans le journal (version, terminal actif, périphérique DRM et son occupant), ne lance plus MangoApp par défaut (PS5_GAMING_MANGOAPP=1 pour l'activer, le mode Steam de Gamescope le faisant planter en boucle) et signale au bout de 45 s un Steam qui ne démarre pas",
         "0.15.24 : le mode Gaming démarre même quand Gamescope refuse le HDR — l'option de tone mapping inverse (--hdr-itm-enabled / --hdr-itm-enable) est reprise telle que ce build l'annonce, et une option refusée, une sortie immédiate ou un écran noir relancent la session en SDR 8 bits au lieu de laisser une erreur",
         "0.15.23 : la session Gaming passe sous KDE Plasma (Fedora 45) avec Steam en paquet rpm, et n'active le HDR/DTM que si le pilote amdgpu, l'écran (EDID) et la bande passante du lien le permettent ; la Logithèque gagne l'option GNOME « Bypass script compatibility »",
@@ -1503,6 +1549,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : catégorie « Add Fedora Feature » (mobile, imprimantes &amp; scanners)",
     ],
     "en": [
+        "0.15.26: switching desktop ↔ Gaming no longer goes through the login screen — SDDM is configured with Relogin=true (re-login as soon as the session ends) and switch-session checks that the new session starts before restarting the display manager, with a guard that returns to the desktop when the Gaming session fails three times in 90 s",
         "0.15.25: Gaming Mode mirrors Gamescope's output into the log live (version, active virtual terminal, DRM device and its current holder), no longer launches MangoApp by default (PS5_GAMING_MANGOAPP=1 enables it, because Gamescope's Steam mode makes it crash in a loop) and reports a Steam that has not started after 45 s",
         "0.15.24: Gaming Mode now starts even when Gamescope rejects HDR — the inverse tone mapping option (--hdr-itm-enabled / --hdr-itm-enable) is reused exactly as that build advertises it, and a rejected option, an immediate exit or a black screen relaunch the session in 8-bit SDR instead of leaving an error",
         "0.15.23: the Gaming session works on KDE Plasma (Fedora 45) with Steam as an rpm package, and only enables HDR/DTM when the amdgpu driver, the display (EDID) and the link bandwidth allow it; the app store gains the GNOME-only “Bypass script compatibility” option",
@@ -1546,6 +1593,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4: “Add Fedora Feature” category (mobile, printers &amp; scanners)",
     ],
     "es": [
+        "0.15.26: el cambio escritorio ↔ Gaming ya no pasa por la pantalla de inicio de sesión — SDDM usa Relogin=true (reconexión al terminar la sesión) y switch-session comprueba que la nueva sesión arranca antes de reiniciar el gestor, con una protección que vuelve al escritorio si la sesión Gaming falla tres veces en 90 s",
         "0.15.25: el modo Gaming copia en directo la salida de Gamescope al registro (versión, terminal activo, dispositivo DRM y su ocupante), ya no lanza MangoApp por defecto (PS5_GAMING_MANGOAPP=1 para activarlo, porque el modo Steam de Gamescope lo hace fallar en bucle) y avisa tras 45 s si Steam no arranca",
         "0.15.24: el modo Gaming arranca aunque Gamescope rechace HDR — la opción de tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) se reutiliza tal como la anuncia esa compilación, y una opción rechazada, una salida inmediata o una pantalla negra relanzan la sesión en SDR de 8 bits en lugar de dejar un error",
         "0.15.23: la sesión Gaming funciona en KDE Plasma (Fedora 45) con Steam en paquete rpm y solo activa HDR/DTM si el controlador amdgpu, la pantalla (EDID) y el ancho de banda del enlace lo permiten; la tienda añade la opción «Bypass script compatibility» exclusiva de GNOME",
@@ -1589,6 +1637,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoría «Add Fedora Feature» (móvil, impresoras y escáneres)",
     ],
     "it": [
+        "0.15.26: il passaggio desktop ↔ Gaming non passa più dalla schermata di accesso — SDDM usa Relogin=true (riconnessione alla fine della sessione) e switch-session verifica che la nuova sessione parta prima di riavviare il gestore, con una protezione che torna al desktop se la sessione Gaming fallisce tre volte in 90 s",
         "0.15.25: la modalità Gaming copia in diretta l'output di Gamescope nel registro (versione, terminale attivo, dispositivo DRM e chi lo occupa), non avvia più MangoApp per impostazione predefinita (PS5_GAMING_MANGOAPP=1 per attivarlo, perché la modalità Steam di Gamescope lo fa andare in crash a catena) e segnala dopo 45 s un Steam che non parte",
         "0.15.24: la modalità Gaming si avvia anche quando Gamescope rifiuta l'HDR — l'opzione di tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) viene ripresa esattamente come la dichiara quella build, e un'opzione rifiutata, un'uscita immediata o uno schermo nero rilanciano la sessione in SDR a 8 bit invece di lasciare un errore",
         "0.15.23: la sessione Gaming funziona su KDE Plasma (Fedora 45) con Steam come pacchetto rpm e attiva HDR/DTM solo se il driver amdgpu, lo schermo (EDID) e la larghezza di banda del collegamento lo consentono; lo store aggiunge l'opzione «Bypass script compatibility» riservata a GNOME",
@@ -1632,6 +1681,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoria «Add Fedora Feature» (mobile, stampanti e scanner)",
     ],
     "de": [
+        "0.15.26: Der Wechsel Desktop ↔ Gaming läuft nicht mehr über die Anmeldemaske — SDDM ist mit Relogin=true konfiguriert (Neuanmeldung am Ende der Sitzung) und switch-session prüft, ob die neue Sitzung startet, bevor der Anmeldemanager neu gestartet wird; eine Schutzfunktion kehrt zum Desktop zurück, wenn die Gaming-Sitzung dreimal in 90 s scheitert",
         "0.15.25: Der Gaming-Modus schreibt die Gamescope-Ausgabe live ins Journal (Version, aktives Terminal, DRM-Gerät und dessen aktueller Besitzer), startet MangoApp nicht mehr standardmäßig (PS5_GAMING_MANGOAPP=1 aktiviert es, weil der Steam-Modus von Gamescope es in einer Schleife abstürzen lässt) und meldet nach 45 s ein Steam, das nicht startet",
         "0.15.24: Der Gaming-Modus startet auch, wenn Gamescope HDR ablehnt — die Option für inverse Tonzuordnung (--hdr-itm-enabled / --hdr-itm-enable) wird genau so übernommen, wie dieser Build sie angibt, und eine abgelehnte Option, ein sofortiger Abbruch oder ein schwarzer Bildschirm starten die Sitzung neu in 8-Bit-SDR statt eine Fehlermeldung zu hinterlassen",
         "0.15.23: Die Gaming-Sitzung läuft unter KDE Plasma (Fedora 45) mit Steam als rpm-Paket und schaltet HDR/DTM nur ein, wenn amdgpu-Treiber, Bildschirm (EDID) und Bandbreite der Verbindung es erlauben; der App-Store erhält die GNOME-Option „Bypass script compatibility“",
@@ -1675,6 +1725,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : Kategorie „Add Fedora Feature“ (Mobilgeräte, Drucker &amp; Scanner)",
     ],
     "pt": [
+        "0.15.26: a troca ambiente ↔ Gaming já não passa pelo ecrã de início de sessão — o SDDM usa Relogin=true (reconexão no fim da sessão) e o switch-session verifica se a nova sessão arranca antes de reiniciar o gestor, com uma proteção que devolve ao ambiente se a sessão Gaming falhar três vezes em 90 s",
         "0.15.25: o modo Gaming copia em direto a saída do Gamescope para o registo (versão, terminal ativo, dispositivo DRM e quem o ocupa), já não lança o MangoApp por omissão (PS5_GAMING_MANGOAPP=1 para o ativar, porque o modo Steam do Gamescope fá-lo falhar em ciclo) e avisa ao fim de 45 s se o Steam não arrancar",
         "0.15.24: o modo Gaming arranca mesmo quando o Gamescope recusa HDR — a opção de tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) é reaproveitada tal como esse build a anuncia, e uma opção recusada, uma saída imediata ou um ecrã negro relançam a sessão em SDR de 8 bits em vez de deixar um erro",
         "0.15.23: a sessão Gaming funciona no KDE Plasma (Fedora 45) com o Steam em pacote rpm e só ativa HDR/DTM se o driver amdgpu, o ecrã (EDID) e a largura de banda da ligação o permitirem; a loja ganha a opção «Bypass script compatibility» exclusiva do GNOME",

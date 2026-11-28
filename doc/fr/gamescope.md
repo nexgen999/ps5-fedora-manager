@@ -82,6 +82,19 @@ lancement, le journal note aussi :
 - la version de Gamescope et les processus qui tiennent `/dev/dri/card0` ;
 - `aucun processus Steam apres 45 s …` si Gamescope tourne sans Steam.
 
+## Bascule bureau ↔ Gaming sans mot de passe
+
+SDDM est configuré en `/etc/sddm.conf.d/zz-ps5-manager-autologin.conf` avec
+`Relogin=true` : dès que la session courante se termine, SDDM reconnecte
+l'utilisateur sur la session demandée, donc **sans écran de connexion ni choix de
+session**. `switch-session` écrit la session visée, ferme la session courante et
+attend jusqu'à 12 s qu'elle réapparaisse (`loginctl`, classe `user`) ; il ne
+redémarre le gestionnaire qu'en dernier recours, et `session-switch.log` indique
+le chemin suivi (`auto-connexion` ou `auto-connexion sans effet`).
+
+Pour éviter une boucle si la session Gaming échoue aussitôt, trois démarrages en
+90 s renvoient au bureau (`3 demarrages en 90 s …` dans `gaming-session.log`).
+
 ## KDE Plasma (Fedora 45) et Steam en RPM
 
 Sous KDE Plasma, la session Gaming utilise le **paquet rpm** `steam` (RPM
@@ -177,6 +190,7 @@ cas s'est produit — `steam introuvable`, `aucun /dev/dri/card* lisible` ou
 | Écran noir puis « affichage impossible » | HDR activé par Steam en 4K60 : l'enchaînement `HDR output enabled` / `Failed to prepare 1-layer flip` montre que le lien n'a pas la bande passante du 10 bits. Dans Steam : *Paramètres > Affichage* → désactiver HDR, puis relancer le mode Gaming |
 | Steam Flatpak se referme aussitôt | le bac à sable exige un bus D-Bus de session : la session exporte `unix:path=/run/user/<uid>/bus` (ou se replie sur `dbus-run-session`) ; vérifier la ligne `bus de session` dans le journal |
 | `HDR/DTM : inactif` alors que l'écran est HDR | la session n'active le HDR que sur amdgpu, avec un EDID HDR et hors 4K/60 : vérifier `pilote :` et la raison entre parenthèses ; `PS5_GAMING_HDR=1` force l'essai |
+| La bascule demande le mot de passe et la session | SDDM doit avoir `Relogin=true` dans `/etc/sddm.conf.d/zz-ps5-manager-autologin.conf` : relancer l'installation du mode Gaming, puis vérifier `session-switch.log` (`auto-connexion` ou `redemarrage de sddm`) |
 | Écran noir et journal arrêté sur « lancement : gamescope … » | la sortie de Gamescope est recopiée en direct : relancer le mode Gaming et relire le journal. Vérifier `terminal actif :` (Gamescope doit tourner sur le terminal de la session), `processus sur /dev/dri/card0 :` (aucun autre processus ne doit tenir la carte) et `gamescope :` (version du build) |
 | `gamescope: unrecognized option` en HDR | le build installé refuse les options HDR : le journal affiche `HDR/DTM : desactive (…)` puis une seconde ligne `lancement : gamescope …` sans HDR — c'est le repli SDR 8 bits, voulu. Le nom du tone mapping inverse est repris de `gamescope --help` ; vérifier la version avec `gamescope --version` |
 | Image délavée ou blanche en HDR | le tone mapping ne correspond pas à l'écran : relancer avec `PS5_GAMING_HDR=0` (SDR) et laisser HDR désactivé dans Steam |
