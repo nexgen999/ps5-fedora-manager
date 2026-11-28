@@ -6,6 +6,17 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; le
 
 Version anglaise : [CHANGELOG_en.md](CHANGELOG_en.md)
 
+## [0.15.29] — 2026-11-28
+
+### Retiré
+- **Mode Gaming sous KDE Plasma.** La session Gamescope ne démarre pas de façon
+  fiable sous KDE Plasma (écran noir, `Primary child shut down`, Steam qui sort
+  aussitôt) : l'installation n'est plus proposée dans la section Gaming ni dans
+  le setup 1 clic (8 étapes au lieu de 9), et
+  `external_addons/gamescope_{install,uninstall}_kde.sh` sont supprimés. GNOME,
+  Cinnamon et Budgie ne changent pas, et la désinstallation reste disponible
+  pour ceux qui avaient installé la session sous KDE.
+
 ## [0.15.28] — 2026-11-28
 
 ### Modifié

@@ -7,6 +7,17 @@ does not use Git tags yet, so versions match `APP_VERSION` in `ps5_manager.py`.
 
 French version: [CHANGELOG.md](CHANGELOG.md)
 
+## [0.15.29] — 2026-11-28
+
+### Removed
+- **Gaming Mode on KDE Plasma.** The Gamescope session does not start reliably
+  on KDE Plasma (black screen, `Primary child shut down`, Steam quitting at
+  once): installation is no longer offered in the Gaming section or in the
+  1-click setup (8 steps instead of 9), and
+  `external_addons/gamescope_{install,uninstall}_kde.sh` are deleted. GNOME,
+  Cinnamon and Budgie are unchanged, and uninstalling remains available for
+  anyone who installed the session on KDE.
+
 ## [0.15.28] — 2026-11-28
 
 ### Changed

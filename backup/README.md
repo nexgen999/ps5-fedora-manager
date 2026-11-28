@@ -33,3 +33,4 @@ cp -a backup/stable/v0.15.17/. /opt/ps5-manager/
 | `v0.15.25` | version 0.15.25 avant l'auto-connexion SDDM (`Relogin=true`) et le garde-fou anti-boucle |
 | `v0.15.26` | version 0.15.26 avant la fermeture d'un Steam existant et la relance en Big Picture |
 | `v0.15.27` | version 0.15.27 avant la vérification de Gamescope dans `session-switch.log` |
+| `v0.15.28` | version 0.15.28 avant le retrait du mode Gaming sous KDE Plasma |

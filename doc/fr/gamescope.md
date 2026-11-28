@@ -7,14 +7,19 @@ Deux façons d'installer la session Gamescope / Steam Big Picture :
 2. **Scripts externes** dans `external_addons/` : autonomes, modifiables, sans
    dépendance à `ps5_manager.py`.
 
-## Les 8 scripts
+> **KDE Plasma : mode Gaming retiré.** La session Gamescope ne démarre pas de
+> façon fiable sous KDE Plasma (écran noir, Steam qui sort aussitôt) :
+> l'installation n'est plus proposée dans le gestionnaire ni dans le setup
+> 1 clic, et les scripts KDE de `external_addons/` ont été supprimés. GNOME,
+> Cinnamon et Budgie restent pris en charge ; la désinstallation reste
+> disponible dans le gestionnaire.
+
+## Les 6 scripts
 
 | Fichier | Bureau |
 |---|---|
 | `gamescope_install_gnome.sh` | GNOME (GDM) |
 | `gamescope_uninstall_gnome.sh` | GNOME |
-| `gamescope_install_kde.sh` | KDE Plasma (SDDM) |
-| `gamescope_uninstall_kde.sh` | KDE |
 | `gamescope_install_cinnamon.sh` | Cinnamon (LightDM) |
 | `gamescope_uninstall_cinnamon.sh` | Cinnamon |
 | `gamescope_install_budgie.sh` | Budgie (SDDM depuis Fedora 44, LightDM avant) |

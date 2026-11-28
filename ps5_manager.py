@@ -41,7 +41,7 @@ from typing import Any, Callable, Optional
 # ------------------------------------------------------------------------------
 APP_ID = "io.github.nexgen999.Ps5Manager"
 APP_NAME = "PS5 Fedora Manager"
-APP_VERSION = "0.15.28"
+APP_VERSION = "0.15.29"
 INSTALL_DIR = "/opt/ps5-manager"
 REPO_URL = os.environ.get(
     "PS5_MANAGER_REPO", "https://github.com/nexgen999/ps5-fedora-manager.git"
@@ -1006,6 +1006,17 @@ fi
 """
 
 
+def gaming_supported() -> bool:
+    """Le mode Gaming (Gamescope) est-il proposé pour ce bureau ?
+
+    Sous KDE Plasma la session Gamescope ne se lance pas de façon fiable
+    (écran noir, Steam qui sort aussitôt) : l'installation y est retirée en
+    attendant une piste. GNOME, Cinnamon et Budgie restent pris en charge, et
+    la désinstallation reste possible partout.
+    """
+    return DESKTOP_ID != "kde"
+
+
 def _gaming_script(kind: str) -> str:
     """Rend le script Gamescope demande pour l'utilisateur courant."""
     text = GAMING_INSTALL_SCRIPT if kind == "install" else GAMING_UNINSTALL_SCRIPT
@@ -1570,16 +1581,17 @@ if hasattr(Adw, "AccentColor"):
 # Notes de version localisées (Adw.AboutDialog n'accepte que p, ul, ol, li, a)
 # ------------------------------------------------------------------------------
 _RELEASE_NOTES_TITLE = {
-    "fr": "Nouveautés de la 0.15.28",
-    "en": "What is new in 0.15.28",
-    "es": "Novedades de la 0.15.28",
-    "it": "Novità della 0.15.28",
-    "de": "Neu in 0.15.28",
-    "pt": "Novidades da 0.15.28",
+    "fr": "Nouveautés de la 0.15.29",
+    "en": "What is new in 0.15.29",
+    "es": "Novedades de la 0.15.29",
+    "it": "Novità della 0.15.29",
+    "de": "Neu in 0.15.29",
+    "pt": "Novidades da 0.15.29",
 }
 
 _RELEASE_NOTES_ITEMS = {
     "fr": [
+        "0.15.29 : le mode Gaming (Gamescope) et son étape du setup 1 clic sont retirés sous KDE Plasma, où la session ne démarre pas de façon fiable ; GNOME, Cinnamon et Budgie restent pris en charge et la désinstallation reste disponible",
         "0.15.28 : la bascule vérifie que Gamescope tourne vraiment et note dans session-switch.log s'il manque au bout de 20 s — une session « démarrée » sans compositeur n'est plus confondue avec une bascule réussie",
         "0.15.27 : la session Gaming ferme un Steam encore lancé avant de démarrer (il absorbait le lancement et Gamescope rendait la main aussitôt), retente une fois en Big Picture simple quand Gamescope s'arrête en moins de 15 s et ajoute la fin de ~/.steam/error.log au journal",
         "0.15.26 : la bascule bureau ↔ Gaming ne passe plus par l'écran de connexion — SDDM est configuré en Relogin=true (reconnexion dès la fin de la session) et switch-session vérifie que la nouvelle session démarre avant de redémarrer le gestionnaire, avec un garde-fou qui renvoie au bureau si la session Gaming échoue trois fois en 90 s",
@@ -1626,6 +1638,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : catégorie « Add Fedora Feature » (mobile, imprimantes &amp; scanners)",
     ],
     "en": [
+        "0.15.29: Gaming Mode (Gamescope) and its 1-click setup step are removed on KDE Plasma, where the session does not start reliably; GNOME, Cinnamon and Budgie are still supported and uninstalling remains available",
         "0.15.28: the switch now checks that Gamescope really runs and records in session-switch.log when it is still missing after 20 s — a “started” session without a compositor is no longer mistaken for a successful switch",
         "0.15.27: the Gaming session closes a Steam that is still running before starting (it swallowed the launch and Gamescope returned at once), retries once in plain Big Picture when Gamescope exits within 15 s, and appends the tail of ~/.steam/error.log to the log",
         "0.15.26: switching desktop ↔ Gaming no longer goes through the login screen — SDDM is configured with Relogin=true (re-login as soon as the session ends) and switch-session checks that the new session starts before restarting the display manager, with a guard that returns to the desktop when the Gaming session fails three times in 90 s",
@@ -1672,6 +1685,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4: “Add Fedora Feature” category (mobile, printers &amp; scanners)",
     ],
     "es": [
+        "0.15.29: el modo Gaming (Gamescope) y su paso del setup de 1 clic se retiran en KDE Plasma, donde la sesión no arranca de forma fiable; GNOME, Cinnamon y Budgie siguen compatibles y la desinstalación sigue disponible",
         "0.15.28: el cambio comprueba que Gamescope esté realmente en marcha y lo anota en session-switch.log si sigue ausente a los 20 s — una sesión «iniciada» sin compositor ya no se confunde con un cambio correcto",
         "0.15.27: la sesión Gaming cierra un Steam que siga abierto antes de arrancar (absorbía el lanzamiento y Gamescope devolvía el control al instante), reintenta una vez en Big Picture simple cuando Gamescope termina en menos de 15 s y añade el final de ~/.steam/error.log al registro",
         "0.15.26: el cambio escritorio ↔ Gaming ya no pasa por la pantalla de inicio de sesión — SDDM usa Relogin=true (reconexión al terminar la sesión) y switch-session comprueba que la nueva sesión arranca antes de reiniciar el gestor, con una protección que vuelve al escritorio si la sesión Gaming falla tres veces en 90 s",
@@ -1718,6 +1732,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoría «Add Fedora Feature» (móvil, impresoras y escáneres)",
     ],
     "it": [
+        "0.15.29: la modalità Gaming (Gamescope) e il suo passo del setup in 1 clic vengono rimossi su KDE Plasma, dove la sessione non si avvia in modo affidabile; GNOME, Cinnamon e Budgie restano supportati e la disinstallazione resta disponibile",
         "0.15.28: il passaggio verifica che Gamescope sia davvero in esecuzione e lo annota in session-switch.log se manca ancora dopo 20 s — una sessione «avviata» senza compositor non viene più scambiata per un passaggio riuscito",
         "0.15.27: la sessione Gaming chiude uno Steam ancora avviato prima di partire (assorbiva il lancio e Gamescope restituiva subito il controllo), ritenta una volta in Big Picture semplice quando Gamescope termina in meno di 15 s e aggiunge la coda di ~/.steam/error.log al registro",
         "0.15.26: il passaggio desktop ↔ Gaming non passa più dalla schermata di accesso — SDDM usa Relogin=true (riconnessione alla fine della sessione) e switch-session verifica che la nuova sessione parta prima di riavviare il gestore, con una protezione che torna al desktop se la sessione Gaming fallisce tre volte in 90 s",
@@ -1764,6 +1779,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoria «Add Fedora Feature» (mobile, stampanti e scanner)",
     ],
     "de": [
+        "0.15.29: Der Gaming-Modus (Gamescope) und sein Schritt im 1-Klick-Setup entfallen unter KDE Plasma, wo die Sitzung nicht zuverlässig startet; GNOME, Cinnamon und Budgie bleiben unterstützt und die Deinstallation bleibt möglich",
         "0.15.28: Der Wechsel prüft, ob Gamescope wirklich läuft, und vermerkt in session-switch.log, wenn es nach 20 s noch fehlt — eine „gestartete“ Sitzung ohne Compositor gilt nicht mehr als erfolgreicher Wechsel",
         "0.15.27: Die Gaming-Sitzung beendet ein noch laufendes Steam vor dem Start (es hat den Start geschluckt und Gamescope sofort beendet), versucht es bei einem Ende unter 15 s einmal im einfachen Big Picture erneut und hängt das Ende von ~/.steam/error.log an das Journal",
         "0.15.26: Der Wechsel Desktop ↔ Gaming läuft nicht mehr über die Anmeldemaske — SDDM ist mit Relogin=true konfiguriert (Neuanmeldung am Ende der Sitzung) und switch-session prüft, ob die neue Sitzung startet, bevor der Anmeldemanager neu gestartet wird; eine Schutzfunktion kehrt zum Desktop zurück, wenn die Gaming-Sitzung dreimal in 90 s scheitert",
@@ -1810,6 +1826,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : Kategorie „Add Fedora Feature“ (Mobilgeräte, Drucker &amp; Scanner)",
     ],
     "pt": [
+        "0.15.29: o modo Gaming (Gamescope) e o seu passo do setup de 1 clique são retirados no KDE Plasma, onde a sessão não arranca de forma fiável; GNOME, Cinnamon e Budgie continuam suportados e a desinstalação continua disponível",
         "0.15.28: a troca verifica se o Gamescope está realmente a correr e anota em session-switch.log se continuar ausente ao fim de 20 s — uma sessão «iniciada» sem compositor deixa de ser confundida com uma troca bem-sucedida",
         "0.15.27: a sessão Gaming fecha um Steam ainda aberto antes de arrancar (absorvia o lançamento e o Gamescope devolvia logo o controlo), tenta mais uma vez em Big Picture simples quando o Gamescope termina em menos de 15 s e acrescenta o fim de ~/.steam/error.log ao registo",
         "0.15.26: a troca ambiente ↔ Gaming já não passa pelo ecrã de início de sessão — o SDDM usa Relogin=true (reconexão no fim da sessão) e o switch-session verifica se a nova sessão arranca antes de reiniciar o gestor, com uma proteção que devolve ao ambiente se a sessão Gaming falhar três vezes em 90 s",
@@ -2995,6 +3012,8 @@ STRINGS = {
         "gaming_log": "Journal du mode Gaming",
         "gaming_log_sub": "Afficher le journal de la session Gamescope (erreur de lancement, retour au bureau)",
         "gaming_log_empty": "Aucun journal de session Gaming pour le moment.",
+        "gaming_kde_off": "Mode Gaming retiré sous KDE Plasma",
+        "gaming_kde_off_sub": "La session Gamescope ne démarre pas de façon fiable sous KDE Plasma : son installation n'est plus proposée. Elle reste disponible pour GNOME, Cinnamon et Budgie, et la désinstallation reste possible ci-dessous.",
         "gaming_install": "Installer Gamescope",
         "gaming_install_sub": "Session Steam Big Picture, auto-connexion GDM, bascule GNOME/Steam et raccourcis",
         "gaming_uninstall": "Désinstaller Gamescope",
@@ -3457,6 +3476,8 @@ STRINGS = {
         "gaming_log": "Gaming Mode log",
         "gaming_log_sub": "Show the Gamescope session log (launch error, return to the desktop)",
         "gaming_log_empty": "No Gaming Mode session log yet.",
+        "gaming_kde_off": "Gaming Mode removed on KDE Plasma",
+        "gaming_kde_off_sub": "The Gamescope session does not start reliably on KDE Plasma, so its installation is no longer offered. It remains available for GNOME, Cinnamon and Budgie, and uninstalling is still possible below.",
         "gaming_install": "Install Gamescope",
         "gaming_install_sub": "Steam Big Picture session, GDM auto-login, GNOME/Steam switch and shortcuts",
         "gaming_uninstall": "Uninstall Gamescope",
@@ -3920,6 +3941,8 @@ STRINGS['es'] = {'app_title': 'PS5 Fedora Manager',
  'gaming_log': 'Registro del modo Gaming',
  'gaming_log_sub': 'Mostrar el registro de la sesión Gamescope (error de inicio, vuelta al escritorio)',
  'gaming_log_empty': 'Todavía no hay registro de la sesión Gaming.',
+ 'gaming_kde_off': 'Modo Gaming retirado en KDE Plasma',
+ 'gaming_kde_off_sub': 'La sesión Gamescope no se inicia de forma fiable en KDE Plasma, por lo que ya no se ofrece su instalación. Sigue disponible para GNOME, Cinnamon y Budgie, y la desinstalación sigue siendo posible abajo.',
  'gaming_install': 'Instalar Gamescope',
  'gaming_install_sub': 'Sesión Steam Big Picture, autologueo en GDM, alternancia GNOME/Steam y '
                        'atajos',
@@ -4374,6 +4397,8 @@ STRINGS['it'] = {'app_title': 'PS5 Fedora Manager',
  'gaming_log': 'Log della modalità Gaming',
  'gaming_log_sub': 'Mostra il log della sessione Gamescope (errore di avvio, ritorno al desktop)',
  'gaming_log_empty': 'Nessun log della sessione Gaming per ora.',
+ 'gaming_kde_off': 'Modalità Gaming rimossa su KDE Plasma',
+ 'gaming_kde_off_sub': "La sessione Gamescope non si avvia in modo affidabile su KDE Plasma: l'installazione non è più proposta. Resta disponibile per GNOME, Cinnamon e Budgie, e la disinstallazione è ancora possibile qui sotto.",
  'gaming_install': 'Installa Gamescope',
  'gaming_install_sub': 'Sessione Steam Big Picture, login automatico GDM, commutazione '
                        'GNOME/Steam e scorciatoie',
@@ -4827,6 +4852,8 @@ STRINGS['de'] = {'app_title': 'PS5 Fedora Manager',
  'gaming_log': 'Gaming-Modus-Protokoll',
  'gaming_log_sub': 'Protokoll der Gamescope-Sitzung anzeigen (Startfehler, Rückkehr zum Desktop)',
  'gaming_log_empty': 'Noch kein Protokoll der Gaming-Sitzung.',
+ 'gaming_kde_off': 'Gaming-Modus unter KDE Plasma entfernt',
+ 'gaming_kde_off_sub': 'Die Gamescope-Sitzung startet unter KDE Plasma nicht zuverlässig, deshalb wird die Installation nicht mehr angeboten. Für GNOME, Cinnamon und Budgie bleibt sie verfügbar, und die Deinstallation ist unten weiterhin möglich.',
  'gaming_install': 'Gamescope installieren',
  'gaming_install_sub': 'Steam-Big-Picture-Sitzung, GDM-Autologin, GNOME/Steam-Umschaltung und '
                        'Verknüpfungen',
@@ -5279,6 +5306,8 @@ STRINGS['pt'] = {'app_title': 'PS5 Fedora Manager',
  'gaming_log': 'Registro do modo Gaming',
  'gaming_log_sub': 'Mostrar o registro da sessão Gamescope (erro de inicialização, volta à área de trabalho)',
  'gaming_log_empty': 'Ainda não há registro da sessão Gaming.',
+ 'gaming_kde_off': 'Modo Gaming removido no KDE Plasma',
+ 'gaming_kde_off_sub': 'A sessão Gamescope não arranca de forma fiável no KDE Plasma, por isso a instalação já não é oferecida. Continua disponível para GNOME, Cinnamon e Budgie, e a desinstalação continua possível abaixo.',
  'gaming_install': 'Instalar Gamescope',
  'gaming_install_sub': 'Sessão Steam Big Picture, login automático no GDM, alternância '
                        'GNOME/Steam e atalhos',
@@ -6113,8 +6142,8 @@ class SetupStep:
 
 
 def _build_setup_plan(win: "Ps5ManagerWindow") -> list[SetupStep]:
-    """Plan du setup recommandé par le développeur (9 étapes, 29 éléments)."""
-    return [
+    """Plan du setup recommandé (9 étapes, 29 éléments ; 8 étapes sous KDE Plasma)."""
+    steps: list[SetupStep] = [
         SetupStep(
             "setup_step1",
             [
@@ -6250,8 +6279,11 @@ def _build_setup_plan(win: "Ps5ManagerWindow") -> list[SetupStep]:
             ],
         ),
         SetupStep("setup_step8", [("setup_hw_plugin", _setup_hwcon_plugin(win))]),
-        SetupStep("setup_step9", [("setup_gaming", _setup_gamescope(win))]),
     ]
+    # Gamescope n'est plus installé depuis le setup sous KDE Plasma.
+    if gaming_supported():
+        steps.append(SetupStep("setup_step9", [("setup_gaming", _setup_gamescope(win))]))
+    return steps
 
 
 class SetupWindow(Adw.Window):
@@ -11536,6 +11568,28 @@ def build_page_gaming(win: Ps5ManagerWindow, page: Adw.PreferencesPage) -> None:
         title=T("gaming_group"),
         description=f"{T('gaming_group_sub')} · {DESKTOP_LABEL} / {DISPLAY_MANAGER_LABEL}",
     )
+    if not gaming_supported():
+        # KDE Plasma : la session Gamescope ne démarre pas de façon fiable, son
+        # installation est retirée. La désinstallation reste offerte pour qui
+        # l'avait installée avant.
+        grp.add(
+            plain_row(
+                Adw.ActionRow,
+                title=T("gaming_kde_off"),
+                subtitle=T("gaming_kde_off_sub"),
+            )
+        )
+        grp.add(
+            win.row(
+                T("gaming_uninstall"), None, "user-trash-symbolic",
+                lambda *_: win.show_confirm(
+                    T("gaming_uninstall"), T("gaming_uninstall_confirm"),
+                    lambda: _run_script("uninstall", T("gaming_uninstall")),
+                ),
+            )
+        )
+        page.add(grp)
+        return
     grp.add(
         _install_row(win,
             T("gaming_install"), T("gaming_install_sub"), "system-software-install-symbolic",
