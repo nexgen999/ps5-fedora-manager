@@ -6,6 +6,16 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; le
 
 Version anglaise : [CHANGELOG_en.md](CHANGELOG_en.md)
 
+## [0.15.28] — 2026-11-28
+
+### Modifié
+- **La bascule dit maintenant si la session Gaming a vraiment démarré.**
+  `switch-session` attendait qu'une session logind apparaisse, ce qui est vrai
+  même quand son compositeur meurt aussitôt (cas d'un écran noir). Il attend
+  désormais jusqu'à 20 s un processus `gamescope` et écrit dans
+  `session-switch.log` `… (auto-connexion, gamescope actif)` ou
+  `… (auto-connexion, aucun gamescope apres 20 s : voir gaming-session.log)`.
+
 ## [0.15.27] — 2026-11-28
 
 ### Corrigé

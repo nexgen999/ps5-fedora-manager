@@ -92,6 +92,11 @@ on the requested session, so **no login screen and no session choice**.
 manager as a last resort, and `session-switch.log` records which path was taken
 (`auto-connexion` or `auto-connexion sans effet`).
 
+Once the logind session appears, `switch-session` waits up to 20 s for a
+`gamescope` process: `session-switch.log` says `gamescope actif` or
+`aucun gamescope apres 20 s : voir gaming-session.log`, which separates a
+switching problem from a Gaming session that dies at once.
+
 To avoid a loop when the Gaming session fails immediately, three starts within
 90 s return to the desktop (`3 demarrages en 90 s …` in `gaming-session.log`).
 

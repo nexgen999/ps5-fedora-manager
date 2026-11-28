@@ -7,6 +7,17 @@ does not use Git tags yet, so versions match `APP_VERSION` in `ps5_manager.py`.
 
 French version: [CHANGELOG.md](CHANGELOG.md)
 
+## [0.15.28] — 2026-11-28
+
+### Changed
+- **The switch now reports whether the Gaming session really started.**
+  `switch-session` used to wait for a logind session to appear, which is true
+  even when its compositor dies at once (a black screen). It now waits up to
+  20 s for a `gamescope` process and writes either
+  `… (auto-connexion, gamescope actif)` or
+  `… (auto-connexion, aucun gamescope apres 20 s : voir gaming-session.log)`
+  into `session-switch.log`.
+
 ## [0.15.27] — 2026-11-28
 
 ### Fixed

@@ -92,6 +92,11 @@ attend jusqu'à 12 s qu'elle réapparaisse (`loginctl`, classe `user`) ; il ne
 redémarre le gestionnaire qu'en dernier recours, et `session-switch.log` indique
 le chemin suivi (`auto-connexion` ou `auto-connexion sans effet`).
 
+Une fois la session logind apparue, `switch-session` attend jusqu'à 20 s un
+processus `gamescope` : `session-switch.log` indique `gamescope actif` ou
+`aucun gamescope apres 20 s : voir gaming-session.log`, ce qui distingue un
+problème de bascule d'une session Gaming qui meurt aussitôt.
+
 Pour éviter une boucle si la session Gaming échoue aussitôt, trois démarrages en
 90 s renvoient au bureau (`3 demarrages en 90 s …` dans `gaming-session.log`).
 

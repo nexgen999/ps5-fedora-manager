@@ -41,7 +41,7 @@ from typing import Any, Callable, Optional
 # ------------------------------------------------------------------------------
 APP_ID = "io.github.nexgen999.Ps5Manager"
 APP_NAME = "PS5 Fedora Manager"
-APP_VERSION = "0.15.27"
+APP_VERSION = "0.15.28"
 INSTALL_DIR = "/opt/ps5-manager"
 REPO_URL = os.environ.get(
     "PS5_MANAGER_REPO", "https://github.com/nexgen999/ps5-fedora-manager.git"
@@ -767,7 +767,22 @@ i=0
 while [ "$i" -lt 24 ]; do
   for sid in $(loginctl list-sessions --no-legend 2>/dev/null | awk -v u="$U" '$3 == u {print $1}'); do
     if [ "$(loginctl show-session "$sid" -p Class --value 2>/dev/null)" = "user" ]; then
-      log_msg "session $TARGET demarree par $DM (auto-connexion)"
+      # La session logind peut exister alors que son compositeur est deja mort :
+      # on attend Gamescope pour distinguer « bascule » et « session en echec ».
+      if [ "$TARGET" = "steam" ] && command -v pgrep >/dev/null 2>&1; then
+        j=0
+        while [ "$j" -lt 40 ] && ! pgrep -x gamescope >/dev/null 2>&1; do
+          sleep 0.5
+          j=$((j + 1))
+        done
+        if pgrep -x gamescope >/dev/null 2>&1; then
+          log_msg "session $TARGET demarree par $DM (auto-connexion, gamescope actif)"
+        else
+          log_msg "session $TARGET demarree par $DM (auto-connexion, aucun gamescope apres 20 s : voir gaming-session.log)"
+        fi
+      else
+        log_msg "session $TARGET demarree par $DM (auto-connexion)"
+      fi
       echo "session $TARGET active (bureau $DESKTOP_SESSION, gestionnaire $DM)"
       exit 0
     fi
@@ -1555,16 +1570,17 @@ if hasattr(Adw, "AccentColor"):
 # Notes de version localisées (Adw.AboutDialog n'accepte que p, ul, ol, li, a)
 # ------------------------------------------------------------------------------
 _RELEASE_NOTES_TITLE = {
-    "fr": "Nouveautés de la 0.15.27",
-    "en": "What is new in 0.15.27",
-    "es": "Novedades de la 0.15.27",
-    "it": "Novità della 0.15.27",
-    "de": "Neu in 0.15.27",
-    "pt": "Novidades da 0.15.27",
+    "fr": "Nouveautés de la 0.15.28",
+    "en": "What is new in 0.15.28",
+    "es": "Novedades de la 0.15.28",
+    "it": "Novità della 0.15.28",
+    "de": "Neu in 0.15.28",
+    "pt": "Novidades da 0.15.28",
 }
 
 _RELEASE_NOTES_ITEMS = {
     "fr": [
+        "0.15.28 : la bascule vérifie que Gamescope tourne vraiment et note dans session-switch.log s'il manque au bout de 20 s — une session « démarrée » sans compositeur n'est plus confondue avec une bascule réussie",
         "0.15.27 : la session Gaming ferme un Steam encore lancé avant de démarrer (il absorbait le lancement et Gamescope rendait la main aussitôt), retente une fois en Big Picture simple quand Gamescope s'arrête en moins de 15 s et ajoute la fin de ~/.steam/error.log au journal",
         "0.15.26 : la bascule bureau ↔ Gaming ne passe plus par l'écran de connexion — SDDM est configuré en Relogin=true (reconnexion dès la fin de la session) et switch-session vérifie que la nouvelle session démarre avant de redémarrer le gestionnaire, avec un garde-fou qui renvoie au bureau si la session Gaming échoue trois fois en 90 s",
         "0.15.25 : le mode Gaming recopie en direct la sortie de Gamescope dans le journal (version, terminal actif, périphérique DRM et son occupant), ne lance plus MangoApp par défaut (PS5_GAMING_MANGOAPP=1 pour l'activer, le mode Steam de Gamescope le faisant planter en boucle) et signale au bout de 45 s un Steam qui ne démarre pas",
@@ -1610,6 +1626,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : catégorie « Add Fedora Feature » (mobile, imprimantes &amp; scanners)",
     ],
     "en": [
+        "0.15.28: the switch now checks that Gamescope really runs and records in session-switch.log when it is still missing after 20 s — a “started” session without a compositor is no longer mistaken for a successful switch",
         "0.15.27: the Gaming session closes a Steam that is still running before starting (it swallowed the launch and Gamescope returned at once), retries once in plain Big Picture when Gamescope exits within 15 s, and appends the tail of ~/.steam/error.log to the log",
         "0.15.26: switching desktop ↔ Gaming no longer goes through the login screen — SDDM is configured with Relogin=true (re-login as soon as the session ends) and switch-session checks that the new session starts before restarting the display manager, with a guard that returns to the desktop when the Gaming session fails three times in 90 s",
         "0.15.25: Gaming Mode mirrors Gamescope's output into the log live (version, active virtual terminal, DRM device and its current holder), no longer launches MangoApp by default (PS5_GAMING_MANGOAPP=1 enables it, because Gamescope's Steam mode makes it crash in a loop) and reports a Steam that has not started after 45 s",
@@ -1655,6 +1672,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4: “Add Fedora Feature” category (mobile, printers &amp; scanners)",
     ],
     "es": [
+        "0.15.28: el cambio comprueba que Gamescope esté realmente en marcha y lo anota en session-switch.log si sigue ausente a los 20 s — una sesión «iniciada» sin compositor ya no se confunde con un cambio correcto",
         "0.15.27: la sesión Gaming cierra un Steam que siga abierto antes de arrancar (absorbía el lanzamiento y Gamescope devolvía el control al instante), reintenta una vez en Big Picture simple cuando Gamescope termina en menos de 15 s y añade el final de ~/.steam/error.log al registro",
         "0.15.26: el cambio escritorio ↔ Gaming ya no pasa por la pantalla de inicio de sesión — SDDM usa Relogin=true (reconexión al terminar la sesión) y switch-session comprueba que la nueva sesión arranca antes de reiniciar el gestor, con una protección que vuelve al escritorio si la sesión Gaming falla tres veces en 90 s",
         "0.15.25: el modo Gaming copia en directo la salida de Gamescope al registro (versión, terminal activo, dispositivo DRM y su ocupante), ya no lanza MangoApp por defecto (PS5_GAMING_MANGOAPP=1 para activarlo, porque el modo Steam de Gamescope lo hace fallar en bucle) y avisa tras 45 s si Steam no arranca",
@@ -1700,6 +1718,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoría «Add Fedora Feature» (móvil, impresoras y escáneres)",
     ],
     "it": [
+        "0.15.28: il passaggio verifica che Gamescope sia davvero in esecuzione e lo annota in session-switch.log se manca ancora dopo 20 s — una sessione «avviata» senza compositor non viene più scambiata per un passaggio riuscito",
         "0.15.27: la sessione Gaming chiude uno Steam ancora avviato prima di partire (assorbiva il lancio e Gamescope restituiva subito il controllo), ritenta una volta in Big Picture semplice quando Gamescope termina in meno di 15 s e aggiunge la coda di ~/.steam/error.log al registro",
         "0.15.26: il passaggio desktop ↔ Gaming non passa più dalla schermata di accesso — SDDM usa Relogin=true (riconnessione alla fine della sessione) e switch-session verifica che la nuova sessione parta prima di riavviare il gestore, con una protezione che torna al desktop se la sessione Gaming fallisce tre volte in 90 s",
         "0.15.25: la modalità Gaming copia in diretta l'output di Gamescope nel registro (versione, terminale attivo, dispositivo DRM e chi lo occupa), non avvia più MangoApp per impostazione predefinita (PS5_GAMING_MANGOAPP=1 per attivarlo, perché la modalità Steam di Gamescope lo fa andare in crash a catena) e segnala dopo 45 s un Steam che non parte",
@@ -1745,6 +1764,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoria «Add Fedora Feature» (mobile, stampanti e scanner)",
     ],
     "de": [
+        "0.15.28: Der Wechsel prüft, ob Gamescope wirklich läuft, und vermerkt in session-switch.log, wenn es nach 20 s noch fehlt — eine „gestartete“ Sitzung ohne Compositor gilt nicht mehr als erfolgreicher Wechsel",
         "0.15.27: Die Gaming-Sitzung beendet ein noch laufendes Steam vor dem Start (es hat den Start geschluckt und Gamescope sofort beendet), versucht es bei einem Ende unter 15 s einmal im einfachen Big Picture erneut und hängt das Ende von ~/.steam/error.log an das Journal",
         "0.15.26: Der Wechsel Desktop ↔ Gaming läuft nicht mehr über die Anmeldemaske — SDDM ist mit Relogin=true konfiguriert (Neuanmeldung am Ende der Sitzung) und switch-session prüft, ob die neue Sitzung startet, bevor der Anmeldemanager neu gestartet wird; eine Schutzfunktion kehrt zum Desktop zurück, wenn die Gaming-Sitzung dreimal in 90 s scheitert",
         "0.15.25: Der Gaming-Modus schreibt die Gamescope-Ausgabe live ins Journal (Version, aktives Terminal, DRM-Gerät und dessen aktueller Besitzer), startet MangoApp nicht mehr standardmäßig (PS5_GAMING_MANGOAPP=1 aktiviert es, weil der Steam-Modus von Gamescope es in einer Schleife abstürzen lässt) und meldet nach 45 s ein Steam, das nicht startet",
@@ -1790,6 +1810,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : Kategorie „Add Fedora Feature“ (Mobilgeräte, Drucker &amp; Scanner)",
     ],
     "pt": [
+        "0.15.28: a troca verifica se o Gamescope está realmente a correr e anota em session-switch.log se continuar ausente ao fim de 20 s — uma sessão «iniciada» sem compositor deixa de ser confundida com uma troca bem-sucedida",
         "0.15.27: a sessão Gaming fecha um Steam ainda aberto antes de arrancar (absorvia o lançamento e o Gamescope devolvia logo o controlo), tenta mais uma vez em Big Picture simples quando o Gamescope termina em menos de 15 s e acrescenta o fim de ~/.steam/error.log ao registo",
         "0.15.26: a troca ambiente ↔ Gaming já não passa pelo ecrã de início de sessão — o SDDM usa Relogin=true (reconexão no fim da sessão) e o switch-session verifica se a nova sessão arranca antes de reiniciar o gestor, com uma proteção que devolve ao ambiente se a sessão Gaming falhar três vezes em 90 s",
         "0.15.25: o modo Gaming copia em direto a saída do Gamescope para o registo (versão, terminal ativo, dispositivo DRM e quem o ocupa), já não lança o MangoApp por omissão (PS5_GAMING_MANGOAPP=1 para o ativar, porque o modo Steam do Gamescope fá-lo falhar em ciclo) e avisa ao fim de 45 s se o Steam não arrancar",
