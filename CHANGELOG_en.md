@@ -7,6 +7,22 @@ does not use Git tags yet, so versions match `APP_VERSION` in `ps5_manager.py`.
 
 French version: [CHANGELOG.md](CHANGELOG.md)
 
+## [0.15.27] — 2026-11-28
+
+### Fixed
+- **The Gaming session handed control back at once**: the log showed
+  `launch: Primary child shut down!` then `gamescope termine`, sometimes
+  followed by `Abandon (core dumped)`.
+  - A Steam that is still running swallows the launch: the new command only
+    forwards the URL to the existing client and exits without printing
+    anything. The session detects it (`Steam tourne deja : …`), closes it with
+    `steam -shutdown` (10 s maximum) and then starts Gamescope.
+  - When Gamescope returns within 15 s, the session **retries once** in plain
+    Big Picture (`steam -gamepadui -steamos3` instead of
+    `-steamdeck -steamos3`) and appends the tail of `~/.steam/error.log` and
+    `~/.steam/steam/logs/bootstrap_log.txt` to the log, so Steam's own answer
+    is visible.
+
 ## [0.15.26] — 2026-11-28
 
 ### Fixed

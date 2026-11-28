@@ -6,6 +6,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; le
 
 Version anglaise : [CHANGELOG_en.md](CHANGELOG_en.md)
 
+## [0.15.27] — 2026-11-28
+
+### Corrigé
+- **La session Gaming rendait la main aussitôt** : le journal montrait
+  `launch: Primary child shut down!` puis `gamescope termine`, parfois suivi
+  d'un `Abandon (core dumped)`.
+  - Un Steam encore vivant absorbe le lancement : la nouvelle commande transmet
+    l'URL au client existant et sort sans rien afficher. La session le détecte
+    (`Steam tourne deja : …`), le ferme avec `steam -shutdown` (10 s maximum)
+    puis lance Gamescope.
+  - Si Gamescope rend la main en moins de 15 s, la session **relance une fois**
+    en Big Picture simple (`steam -gamepadui -steamos3` au lieu de
+    `-steamdeck -steamos3`) et joint la fin de `~/.steam/error.log` et de
+    `~/.steam/steam/logs/bootstrap_log.txt` au journal, pour voir ce que Steam
+    a répondu.
+
 ## [0.15.26] — 2026-11-28
 
 ### Corrigé

@@ -41,7 +41,7 @@ from typing import Any, Callable, Optional
 # ------------------------------------------------------------------------------
 APP_ID = "io.github.nexgen999.Ps5Manager"
 APP_NAME = "PS5 Fedora Manager"
-APP_VERSION = "0.15.26"
+APP_VERSION = "0.15.27"
 INSTALL_DIR = "/opt/ps5-manager"
 REPO_URL = os.environ.get(
     "PS5_MANAGER_REPO", "https://github.com/nexgen999/ps5-fedora-manager.git"
@@ -212,6 +212,20 @@ else
   exit 1
 fi
 echo "Steam : ${STEAM_CMD[*]}"
+# Arguments passes a Steam : mode Deck d'abord, Big Picture simple en secours
+# (voir la relance apres une sortie immediate).
+STEAM_ARGS=(-steamdeck -steamos3)
+# Un Steam encore vivant (instance orpheline, session de bureau mal fermee)
+# absorbe le lancement : la nouvelle commande se contente de transmettre l'URL
+# au client existant et sort aussitot, d'ou « Primary child shut down » sans
+# explication.
+steam_known() { command -v pgrep >/dev/null 2>&1; }
+steam_running() {
+  steam_known || return 1
+  pgrep -x steam >/dev/null 2>&1 && return 0
+  pgrep -f 'com.valvesoftware.Steam' >/dev/null 2>&1 && return 0
+  return 1
+}
 # Ecran noir : Gamescope n'a pas pu ouvrir la carte DRM. On note la carte et
 # les groupes de l'utilisateur dans le journal (video et render demandent une
 # reconnexion complete apres usermod).
@@ -245,6 +259,27 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
 fi
 if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
   echo "bus de session : $DBUS_SESSION_BUS_ADDRESS"
+fi
+
+# Un Steam deja lance empeche la session Gaming de demarrer : on le ferme
+# proprement (et on note le resultat) avant de lancer Gamescope.
+if steam_running; then
+  echo "Steam tourne deja : $(pgrep -a -x steam 2>/dev/null | head -n 3 | tr '\n' ' ')"
+  if [ "${STEAM_CMD[0]}" = "steam" ]; then
+    timeout 15 steam -shutdown >/dev/null 2>&1 || true
+  else
+    timeout 15 flatpak run com.valvesoftware.Steam -shutdown >/dev/null 2>&1 || true
+  fi
+  i=0
+  while steam_running && [ "$i" -lt 20 ]; do
+    sleep 0.5
+    i=$((i + 1))
+  done
+  if steam_running; then
+    echo "Steam repond encore apres -shutdown : lancement quand meme"
+  else
+    echo "Steam ferme avant la session Gaming"
+  fi
 fi
 
 # --- Pilote graphique : DRM/KMS et HDR/DTM (tone mapping) ---
@@ -378,31 +413,45 @@ fi
 # ecran noir sans message reste ainsi diagnostiqable, meme si la session est
 # tuee avant la fin de Gamescope.
 # OPT_ERR signale que Gamescope a refuse une option de la ligne de commande,
-# FAST_FAIL qu'il est sorti en erreur aussitot (HDR refuse par le pilote).
-steam_running() {
-  command -v pgrep >/dev/null 2>&1 || return 0
-  pgrep -x steam >/dev/null 2>&1 && return 0
-  pgrep -f 'com.valvesoftware.Steam' >/dev/null 2>&1 && return 0
-  return 1
+# FAST_FAIL qu'il est sorti en erreur aussitot (HDR refuse par le pilote) et
+# QUICK_EXIT qu'il a rendu la main en moins de 15 s, Steam compris.
+steam_logs_dump() {
+  echo "diagnostic Steam :"
+  if steam_running; then
+    pgrep -a -x steam 2>/dev/null | head -n 5 | sed 's/^/  /' || true
+  else
+    echo "  aucun processus Steam"
+  fi
+  local f
+  for f in "$HOME/.steam/error.log" "$HOME/.steam/steam/logs/bootstrap_log.txt"; do
+    if [ -r "$f" ]; then
+      echo "--- $f (fin) ---"
+      tail -n 20 "$f" 2>/dev/null || true
+    fi
+  done
 }
 BLACK=""
 OPT_ERR=""
 FAST_FAIL=""
+QUICK_EXIT=""
+RETRIED=""
 RC=0
 run_gamescope() {
-  local -a cmd=(gamescope "$@" -e -- "${STEAM_CMD[@]}" -steamdeck -steamos3)
+  local -a cmd=(gamescope "$@" -e -- "${STEAM_CMD[@]}" "${STEAM_ARGS[@]}")
   local glog gpid wpid n t0
   [ "$DBUS_WRAP" = "1" ] && cmd=(dbus-run-session -- "${cmd[@]}")
   echo "lancement : ${cmd[*]}"
   BLACK=""
   OPT_ERR=""
   FAST_FAIL=""
+  QUICK_EXIT=""
   t0=$(date +%s)
   glog=$(mktemp "${TMPDIR:-/tmp}/ps5-gaming.XXXXXX" 2>/dev/null || true)
   if [ -z "$glog" ]; then
     "${cmd[@]}"
     RC=$?
     if [ "$RC" -ne 0 ] && [ "$(( $(date +%s) - t0 ))" -le 10 ]; then FAST_FAIL=1; fi
+    if [ "$(( $(date +%s) - t0 ))" -le 15 ]; then QUICK_EXIT=1; fi
     return 0
   fi
   "${cmd[@]}" > >(tee -a "$glog" >>"$LOG") 2>&1 </dev/null &
@@ -434,6 +483,7 @@ run_gamescope() {
   if grep -qiE 'unrecognized option|unknown option|invalid option' "$glog" 2>/dev/null; then OPT_ERR=1; fi
   rm -f "$glog"
   if [ "$RC" -ne 0 ] && [ "$(( $(date +%s) - t0 ))" -le 10 ]; then FAST_FAIL=1; fi
+  if [ "$(( $(date +%s) - t0 ))" -le 15 ]; then QUICK_EXIT=1; fi
   return 0
 }
 
@@ -451,6 +501,16 @@ if [ "${#HDR_FLAGS[@]}" -gt 0 ] && { [ -n "$OPT_ERR" ] || [ -n "$BLACK" ] || [ -
   run_gamescope "${FLAGS[@]}"
 elif [ -n "$OPT_ERR" ]; then
   echo "Gamescope a refuse une option de la ligne de commande (voir ci-dessus) : verifie la version de gamescope"
+fi
+if [ -n "$QUICK_EXIT" ] && [ -z "$BLACK" ] && [ -z "$RETRIED" ]; then
+  # Steam est reparti aussitot (mise a jour au premier lancement, mode Deck
+  # refuse...) : une seule relance, en Big Picture simple, avec la fin du
+  # journal de Steam pour comprendre l'echec.
+  RETRIED=1
+  echo "Gamescope a rendu la main en moins de 15 s : relance une fois"
+  steam_logs_dump
+  STEAM_ARGS=(-gamepadui -steamos3)
+  run_gamescope "${FLAGS[@]}"
 fi
 echo "gamescope termine (code $RC)"
 if [ -n "$BLACK" ]; then
@@ -1495,16 +1555,17 @@ if hasattr(Adw, "AccentColor"):
 # Notes de version localisées (Adw.AboutDialog n'accepte que p, ul, ol, li, a)
 # ------------------------------------------------------------------------------
 _RELEASE_NOTES_TITLE = {
-    "fr": "Nouveautés de la 0.15.26",
-    "en": "What is new in 0.15.26",
-    "es": "Novedades de la 0.15.26",
-    "it": "Novità della 0.15.26",
-    "de": "Neu in 0.15.26",
-    "pt": "Novidades da 0.15.26",
+    "fr": "Nouveautés de la 0.15.27",
+    "en": "What is new in 0.15.27",
+    "es": "Novedades de la 0.15.27",
+    "it": "Novità della 0.15.27",
+    "de": "Neu in 0.15.27",
+    "pt": "Novidades da 0.15.27",
 }
 
 _RELEASE_NOTES_ITEMS = {
     "fr": [
+        "0.15.27 : la session Gaming ferme un Steam encore lancé avant de démarrer (il absorbait le lancement et Gamescope rendait la main aussitôt), retente une fois en Big Picture simple quand Gamescope s'arrête en moins de 15 s et ajoute la fin de ~/.steam/error.log au journal",
         "0.15.26 : la bascule bureau ↔ Gaming ne passe plus par l'écran de connexion — SDDM est configuré en Relogin=true (reconnexion dès la fin de la session) et switch-session vérifie que la nouvelle session démarre avant de redémarrer le gestionnaire, avec un garde-fou qui renvoie au bureau si la session Gaming échoue trois fois en 90 s",
         "0.15.25 : le mode Gaming recopie en direct la sortie de Gamescope dans le journal (version, terminal actif, périphérique DRM et son occupant), ne lance plus MangoApp par défaut (PS5_GAMING_MANGOAPP=1 pour l'activer, le mode Steam de Gamescope le faisant planter en boucle) et signale au bout de 45 s un Steam qui ne démarre pas",
         "0.15.24 : le mode Gaming démarre même quand Gamescope refuse le HDR — l'option de tone mapping inverse (--hdr-itm-enabled / --hdr-itm-enable) est reprise telle que ce build l'annonce, et une option refusée, une sortie immédiate ou un écran noir relancent la session en SDR 8 bits au lieu de laisser une erreur",
@@ -1549,6 +1610,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : catégorie « Add Fedora Feature » (mobile, imprimantes &amp; scanners)",
     ],
     "en": [
+        "0.15.27: the Gaming session closes a Steam that is still running before starting (it swallowed the launch and Gamescope returned at once), retries once in plain Big Picture when Gamescope exits within 15 s, and appends the tail of ~/.steam/error.log to the log",
         "0.15.26: switching desktop ↔ Gaming no longer goes through the login screen — SDDM is configured with Relogin=true (re-login as soon as the session ends) and switch-session checks that the new session starts before restarting the display manager, with a guard that returns to the desktop when the Gaming session fails three times in 90 s",
         "0.15.25: Gaming Mode mirrors Gamescope's output into the log live (version, active virtual terminal, DRM device and its current holder), no longer launches MangoApp by default (PS5_GAMING_MANGOAPP=1 enables it, because Gamescope's Steam mode makes it crash in a loop) and reports a Steam that has not started after 45 s",
         "0.15.24: Gaming Mode now starts even when Gamescope rejects HDR — the inverse tone mapping option (--hdr-itm-enabled / --hdr-itm-enable) is reused exactly as that build advertises it, and a rejected option, an immediate exit or a black screen relaunch the session in 8-bit SDR instead of leaving an error",
@@ -1593,6 +1655,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4: “Add Fedora Feature” category (mobile, printers &amp; scanners)",
     ],
     "es": [
+        "0.15.27: la sesión Gaming cierra un Steam que siga abierto antes de arrancar (absorbía el lanzamiento y Gamescope devolvía el control al instante), reintenta una vez en Big Picture simple cuando Gamescope termina en menos de 15 s y añade el final de ~/.steam/error.log al registro",
         "0.15.26: el cambio escritorio ↔ Gaming ya no pasa por la pantalla de inicio de sesión — SDDM usa Relogin=true (reconexión al terminar la sesión) y switch-session comprueba que la nueva sesión arranca antes de reiniciar el gestor, con una protección que vuelve al escritorio si la sesión Gaming falla tres veces en 90 s",
         "0.15.25: el modo Gaming copia en directo la salida de Gamescope al registro (versión, terminal activo, dispositivo DRM y su ocupante), ya no lanza MangoApp por defecto (PS5_GAMING_MANGOAPP=1 para activarlo, porque el modo Steam de Gamescope lo hace fallar en bucle) y avisa tras 45 s si Steam no arranca",
         "0.15.24: el modo Gaming arranca aunque Gamescope rechace HDR — la opción de tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) se reutiliza tal como la anuncia esa compilación, y una opción rechazada, una salida inmediata o una pantalla negra relanzan la sesión en SDR de 8 bits en lugar de dejar un error",
@@ -1637,6 +1700,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoría «Add Fedora Feature» (móvil, impresoras y escáneres)",
     ],
     "it": [
+        "0.15.27: la sessione Gaming chiude uno Steam ancora avviato prima di partire (assorbiva il lancio e Gamescope restituiva subito il controllo), ritenta una volta in Big Picture semplice quando Gamescope termina in meno di 15 s e aggiunge la coda di ~/.steam/error.log al registro",
         "0.15.26: il passaggio desktop ↔ Gaming non passa più dalla schermata di accesso — SDDM usa Relogin=true (riconnessione alla fine della sessione) e switch-session verifica che la nuova sessione parta prima di riavviare il gestore, con una protezione che torna al desktop se la sessione Gaming fallisce tre volte in 90 s",
         "0.15.25: la modalità Gaming copia in diretta l'output di Gamescope nel registro (versione, terminale attivo, dispositivo DRM e chi lo occupa), non avvia più MangoApp per impostazione predefinita (PS5_GAMING_MANGOAPP=1 per attivarlo, perché la modalità Steam di Gamescope lo fa andare in crash a catena) e segnala dopo 45 s un Steam che non parte",
         "0.15.24: la modalità Gaming si avvia anche quando Gamescope rifiuta l'HDR — l'opzione di tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) viene ripresa esattamente come la dichiara quella build, e un'opzione rifiutata, un'uscita immediata o uno schermo nero rilanciano la sessione in SDR a 8 bit invece di lasciare un errore",
@@ -1681,6 +1745,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoria «Add Fedora Feature» (mobile, stampanti e scanner)",
     ],
     "de": [
+        "0.15.27: Die Gaming-Sitzung beendet ein noch laufendes Steam vor dem Start (es hat den Start geschluckt und Gamescope sofort beendet), versucht es bei einem Ende unter 15 s einmal im einfachen Big Picture erneut und hängt das Ende von ~/.steam/error.log an das Journal",
         "0.15.26: Der Wechsel Desktop ↔ Gaming läuft nicht mehr über die Anmeldemaske — SDDM ist mit Relogin=true konfiguriert (Neuanmeldung am Ende der Sitzung) und switch-session prüft, ob die neue Sitzung startet, bevor der Anmeldemanager neu gestartet wird; eine Schutzfunktion kehrt zum Desktop zurück, wenn die Gaming-Sitzung dreimal in 90 s scheitert",
         "0.15.25: Der Gaming-Modus schreibt die Gamescope-Ausgabe live ins Journal (Version, aktives Terminal, DRM-Gerät und dessen aktueller Besitzer), startet MangoApp nicht mehr standardmäßig (PS5_GAMING_MANGOAPP=1 aktiviert es, weil der Steam-Modus von Gamescope es in einer Schleife abstürzen lässt) und meldet nach 45 s ein Steam, das nicht startet",
         "0.15.24: Der Gaming-Modus startet auch, wenn Gamescope HDR ablehnt — die Option für inverse Tonzuordnung (--hdr-itm-enabled / --hdr-itm-enable) wird genau so übernommen, wie dieser Build sie angibt, und eine abgelehnte Option, ein sofortiger Abbruch oder ein schwarzer Bildschirm starten die Sitzung neu in 8-Bit-SDR statt eine Fehlermeldung zu hinterlassen",
@@ -1725,6 +1790,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : Kategorie „Add Fedora Feature“ (Mobilgeräte, Drucker &amp; Scanner)",
     ],
     "pt": [
+        "0.15.27: a sessão Gaming fecha um Steam ainda aberto antes de arrancar (absorvia o lançamento e o Gamescope devolvia logo o controlo), tenta mais uma vez em Big Picture simples quando o Gamescope termina em menos de 15 s e acrescenta o fim de ~/.steam/error.log ao registo",
         "0.15.26: a troca ambiente ↔ Gaming já não passa pelo ecrã de início de sessão — o SDDM usa Relogin=true (reconexão no fim da sessão) e o switch-session verifica se a nova sessão arranca antes de reiniciar o gestor, com uma proteção que devolve ao ambiente se a sessão Gaming falhar três vezes em 90 s",
         "0.15.25: o modo Gaming copia em direto a saída do Gamescope para o registo (versão, terminal ativo, dispositivo DRM e quem o ocupa), já não lança o MangoApp por omissão (PS5_GAMING_MANGOAPP=1 para o ativar, porque o modo Steam do Gamescope fá-lo falhar em ciclo) e avisa ao fim de 45 s se o Steam não arrancar",
         "0.15.24: o modo Gaming arranca mesmo quando o Gamescope recusa HDR — a opção de tone mapping inverso (--hdr-itm-enabled / --hdr-itm-enable) é reaproveitada tal como esse build a anuncia, e uma opção recusada, uma saída imediata ou um ecrã negro relançam a sessão em SDR de 8 bits em vez de deixar um erro",
