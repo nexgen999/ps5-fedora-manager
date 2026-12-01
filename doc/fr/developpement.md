@@ -39,7 +39,7 @@ Certains composants ne sont pas de simples paquets : le gestionnaire exécute un
 | Script | Ce qu'il fait |
 |---|---|
 | Docker | ajoute le dépôt `docker-ce` (clé GPG), installe le moteur, active `docker.service`, ajoute l'utilisateur au groupe `docker` |
-| Forgejo | télécharge le binaire, écrit `/etc/systemd/system/forgejo.service` et `/etc/forgejo/app.ini`, crée l'utilisateur système, active le service |
+| Forgejo | télécharge le binaire, écrit `/etc/systemd/system/forgejo.service` et `/etc/forgejo/app.ini`, crée l'utilisateur système, confie `/etc/forgejo` et `app.ini` au compte `forgejo` (`0750` pour le dossier, `0640` pour le fichier), active le service |
 | GitHub Desktop | ajoute le dépôt Flatpak (COPR/flatpak), installe `io.github.shiftey.Desktop` |
 
 Après Docker, KVM ou libvirt, **une reconnexion est nécessaire** pour que les groupes

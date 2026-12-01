@@ -34,3 +34,4 @@ cp -a backup/stable/v0.15.17/. /opt/ps5-manager/
 | `v0.15.26` | version 0.15.26 avant la fermeture d'un Steam existant et la relance en Big Picture |
 | `v0.15.27` | version 0.15.27 avant la vérification de Gamescope dans `session-switch.log` |
 | `v0.15.28` | version 0.15.28 avant le retrait du mode Gaming sous KDE Plasma |
+| `v0.15.29` | version 0.15.29 avant les droits de `/etc/forgejo` à l'installation 1 clic de Forgejo |

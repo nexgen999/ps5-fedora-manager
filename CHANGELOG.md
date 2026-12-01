@@ -6,6 +6,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; le
 
 Version anglaise : [CHANGELOG_en.md](CHANGELOG_en.md)
 
+## [0.15.30] — 2026-12-01
+
+### Modifié
+- **L'installation 1 clic de Forgejo applique les droits attendus au fichier de
+  configuration.** Le script écrivait `/etc/forgejo/app.ini` en root et laissait
+  le dossier comme le fichier en `root:root`, alors que le service tourne sous le
+  compte `forgejo` et doit pouvoir lire et réécrire sa configuration. Il termine
+  désormais par `chown -R forgejo:forgejo /etc/forgejo`, `chmod 0750
+  /etc/forgejo`, `chown forgejo:forgejo /etc/forgejo/app.ini` et `chmod 0640
+  /etc/forgejo/app.ini`. Le réglage du port du profil « Conteneurs & services »
+  remet ces droits après avoir réécrit le fichier.
+
 ## [0.15.29] — 2026-11-28
 
 ### Retiré

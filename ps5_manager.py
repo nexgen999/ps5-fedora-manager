@@ -41,7 +41,7 @@ from typing import Any, Callable, Optional
 # ------------------------------------------------------------------------------
 APP_ID = "io.github.nexgen999.Ps5Manager"
 APP_NAME = "PS5 Fedora Manager"
-APP_VERSION = "0.15.29"
+APP_VERSION = "0.15.30"
 INSTALL_DIR = "/opt/ps5-manager"
 REPO_URL = os.environ.get(
     "PS5_MANAGER_REPO", "https://github.com/nexgen999/ps5-fedora-manager.git"
@@ -1581,16 +1581,17 @@ if hasattr(Adw, "AccentColor"):
 # Notes de version localisées (Adw.AboutDialog n'accepte que p, ul, ol, li, a)
 # ------------------------------------------------------------------------------
 _RELEASE_NOTES_TITLE = {
-    "fr": "Nouveautés de la 0.15.29",
-    "en": "What is new in 0.15.29",
-    "es": "Novedades de la 0.15.29",
-    "it": "Novità della 0.15.29",
-    "de": "Neu in 0.15.29",
-    "pt": "Novidades da 0.15.29",
+    "fr": "Nouveautés de la 0.15.30",
+    "en": "What is new in 0.15.30",
+    "es": "Novedades de la 0.15.30",
+    "it": "Novità della 0.15.30",
+    "de": "Neu in 0.15.30",
+    "pt": "Novidades da 0.15.30",
 }
 
 _RELEASE_NOTES_ITEMS = {
     "fr": [
+        "0.15.30 : l'installation 1 clic de Forgejo confie le dossier /etc/forgejo et son app.ini au compte forgejo (0750 pour le dossier, 0640 pour le fichier) — le service lit enfin sa configuration et le changement de port la conserve",
         "0.15.29 : le mode Gaming (Gamescope) et son étape du setup 1 clic sont retirés sous KDE Plasma, où la session ne démarre pas de façon fiable ; GNOME, Cinnamon et Budgie restent pris en charge et la désinstallation reste disponible",
         "0.15.28 : la bascule vérifie que Gamescope tourne vraiment et note dans session-switch.log s'il manque au bout de 20 s — une session « démarrée » sans compositeur n'est plus confondue avec une bascule réussie",
         "0.15.27 : la session Gaming ferme un Steam encore lancé avant de démarrer (il absorbait le lancement et Gamescope rendait la main aussitôt), retente une fois en Big Picture simple quand Gamescope s'arrête en moins de 15 s et ajoute la fin de ~/.steam/error.log au journal",
@@ -1638,6 +1639,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : catégorie « Add Fedora Feature » (mobile, imprimantes &amp; scanners)",
     ],
     "en": [
+        "0.15.30: the Forgejo 1-click install now hands /etc/forgejo and its app.ini to the forgejo account (0750 on the folder, 0640 on the file) — the service can read its configuration and a port change keeps it",
         "0.15.29: Gaming Mode (Gamescope) and its 1-click setup step are removed on KDE Plasma, where the session does not start reliably; GNOME, Cinnamon and Budgie are still supported and uninstalling remains available",
         "0.15.28: the switch now checks that Gamescope really runs and records in session-switch.log when it is still missing after 20 s — a “started” session without a compositor is no longer mistaken for a successful switch",
         "0.15.27: the Gaming session closes a Steam that is still running before starting (it swallowed the launch and Gamescope returned at once), retries once in plain Big Picture when Gamescope exits within 15 s, and appends the tail of ~/.steam/error.log to the log",
@@ -1685,6 +1687,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4: “Add Fedora Feature” category (mobile, printers &amp; scanners)",
     ],
     "es": [
+        "0.15.30: la instalación en 1 clic de Forgejo entrega la carpeta /etc/forgejo y su app.ini a la cuenta forgejo (0750 para la carpeta, 0640 para el archivo) — el servicio por fin lee su configuración y el cambio de puerto la conserva",
         "0.15.29: el modo Gaming (Gamescope) y su paso del setup de 1 clic se retiran en KDE Plasma, donde la sesión no arranca de forma fiable; GNOME, Cinnamon y Budgie siguen compatibles y la desinstalación sigue disponible",
         "0.15.28: el cambio comprueba que Gamescope esté realmente en marcha y lo anota en session-switch.log si sigue ausente a los 20 s — una sesión «iniciada» sin compositor ya no se confunde con un cambio correcto",
         "0.15.27: la sesión Gaming cierra un Steam que siga abierto antes de arrancar (absorbía el lanzamiento y Gamescope devolvía el control al instante), reintenta una vez en Big Picture simple cuando Gamescope termina en menos de 15 s y añade el final de ~/.steam/error.log al registro",
@@ -1732,6 +1735,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoría «Add Fedora Feature» (móvil, impresoras y escáneres)",
     ],
     "it": [
+        "0.15.30: l'installazione in 1 clic di Forgejo assegna la cartella /etc/forgejo e il suo app.ini all'account forgejo (0750 per la cartella, 0640 per il file) — il servizio finalmente legge la sua configurazione e il cambio di porta la conserva",
         "0.15.29: la modalità Gaming (Gamescope) e il suo passo del setup in 1 clic vengono rimossi su KDE Plasma, dove la sessione non si avvia in modo affidabile; GNOME, Cinnamon e Budgie restano supportati e la disinstallazione resta disponibile",
         "0.15.28: il passaggio verifica che Gamescope sia davvero in esecuzione e lo annota in session-switch.log se manca ancora dopo 20 s — una sessione «avviata» senza compositor non viene più scambiata per un passaggio riuscito",
         "0.15.27: la sessione Gaming chiude uno Steam ancora avviato prima di partire (assorbiva il lancio e Gamescope restituiva subito il controllo), ritenta una volta in Big Picture semplice quando Gamescope termina in meno di 15 s e aggiunge la coda di ~/.steam/error.log al registro",
@@ -1779,6 +1783,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoria «Add Fedora Feature» (mobile, stampanti e scanner)",
     ],
     "de": [
+        "0.15.30: Die 1-Klick-Installation von Forgejo übergibt den Ordner /etc/forgejo und seine app.ini an das Konto forgejo (0750 für den Ordner, 0640 für die Datei) – der Dienst liest endlich seine Konfiguration und ein Portwechsel erhält sie",
         "0.15.29: Der Gaming-Modus (Gamescope) und sein Schritt im 1-Klick-Setup entfallen unter KDE Plasma, wo die Sitzung nicht zuverlässig startet; GNOME, Cinnamon und Budgie bleiben unterstützt und die Deinstallation bleibt möglich",
         "0.15.28: Der Wechsel prüft, ob Gamescope wirklich läuft, und vermerkt in session-switch.log, wenn es nach 20 s noch fehlt — eine „gestartete“ Sitzung ohne Compositor gilt nicht mehr als erfolgreicher Wechsel",
         "0.15.27: Die Gaming-Sitzung beendet ein noch laufendes Steam vor dem Start (es hat den Start geschluckt und Gamescope sofort beendet), versucht es bei einem Ende unter 15 s einmal im einfachen Big Picture erneut und hängt das Ende von ~/.steam/error.log an das Journal",
@@ -1826,6 +1831,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : Kategorie „Add Fedora Feature“ (Mobilgeräte, Drucker &amp; Scanner)",
     ],
     "pt": [
+        "0.15.30: a instalação em 1 clique do Forgejo entrega a pasta /etc/forgejo e o seu app.ini à conta forgejo (0750 para a pasta, 0640 para o ficheiro) — o serviço passa a ler a sua configuração e a mudança de porta preserva-a",
         "0.15.29: o modo Gaming (Gamescope) e o seu passo do setup de 1 clique são retirados no KDE Plasma, onde a sessão não arranca de forma fiável; GNOME, Cinnamon e Budgie continuam suportados e a desinstalação continua disponível",
         "0.15.28: a troca verifica se o Gamescope está realmente a correr e anota em session-switch.log se continuar ausente ao fim de 20 s — uma sessão «iniciada» sem compositor deixa de ser confundida com uma troca bem-sucedida",
         "0.15.27: a sessão Gaming fecha um Steam ainda aberto antes de arrancar (absorvia o lançamento e o Gamescope devolvia logo o controlo), tenta mais uma vez em Big Picture simples quando o Gamescope termina em menos de 15 s e acrescenta o fim de ~/.steam/error.log ao registo",
@@ -13637,6 +13643,10 @@ __FORGEJO_CONF__INI
 cat > /etc/systemd/system/forgejo.service <<'UNIT'
 __FORGEJO_UNIT__UNIT
 chown -R forgejo:forgejo /var/lib/forgejo
+chown -R forgejo:forgejo /etc/forgejo
+chmod 0750 /etc/forgejo
+chown forgejo:forgejo /etc/forgejo/app.ini
+chmod 0640 /etc/forgejo/app.ini
 systemctl daemon-reload
 systemctl enable --now forgejo
 sleep 2
@@ -15431,6 +15441,8 @@ def _easy_forgejo_script(port: int, admin: str, password: str) -> str:
         f"PORT={port}",
         "if [ -f /etc/forgejo/app.ini ]; then",
         '  sed -i "s/^HTTP_PORT = .*/HTTP_PORT = $PORT/" /etc/forgejo/app.ini',
+        "  chown forgejo:forgejo /etc/forgejo/app.ini 2>/dev/null || true",
+        "  chmod 0640 /etc/forgejo/app.ini 2>/dev/null || true",
         "  systemctl restart forgejo 2>/dev/null || true",
         '  echo "Forgejo : port mis à jour"',
         "fi",

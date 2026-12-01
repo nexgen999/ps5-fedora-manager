@@ -39,7 +39,7 @@ application (full log in the progress window).
 | Script | What it does |
 |---|---|
 | Docker | adds the `docker-ce` repository (GPG key), installs the engine, enables `docker.service`, adds the user to the `docker` group |
-| Forgejo | downloads the binary, writes `/etc/systemd/system/forgejo.service` and `/etc/forgejo/app.ini`, creates the system user, enables the service |
+| Forgejo | downloads the binary, writes `/etc/systemd/system/forgejo.service` and `/etc/forgejo/app.ini`, creates the system user, hands `/etc/forgejo` and `app.ini` to the `forgejo` account (`0750` on the folder, `0640` on the file), enables the service |
 | GitHub Desktop | adds the Flatpak remote, installs `io.github.shiftey.Desktop` |
 
 After Docker, KVM or libvirt, **signing in again is required** for the groups to apply.

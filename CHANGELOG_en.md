@@ -7,6 +7,18 @@ does not use Git tags yet, so versions match `APP_VERSION` in `ps5_manager.py`.
 
 French version: [CHANGELOG.md](CHANGELOG.md)
 
+## [0.15.30] — 2026-12-01
+
+### Changed
+- **The Forgejo 1-click install now applies the expected permissions to the
+  configuration file.** The script wrote `/etc/forgejo/app.ini` as root and left
+  both the folder and the file as `root:root`, while the service runs under the
+  `forgejo` account and must be able to read and rewrite its configuration. It
+  now ends with `chown -R forgejo:forgejo /etc/forgejo`, `chmod 0750
+  /etc/forgejo`, `chown forgejo:forgejo /etc/forgejo/app.ini` and `chmod 0640
+  /etc/forgejo/app.ini`. The port setting of the “Containers & services” profile
+  reapplies those permissions after rewriting the file.
+
 ## [0.15.29] — 2026-11-28
 
 ### Removed
