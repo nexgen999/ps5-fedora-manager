@@ -7,6 +7,21 @@ does not use Git tags yet, so versions match `APP_VERSION` in `ps5_manager.py`.
 
 French version: [CHANGELOG.md](CHANGELOG.md)
 
+## [0.15.31] — 2026-12-01
+
+### Fixed
+- **Installing Open WebUI failed on `newuidmap`.** Run as the real user, podman
+  stopped on `newuidmap: write to uid_map failed: Operation not permitted` /
+  `cannot set up namespace using "/usr/bin/newuidmap": should have setuid or
+  have filecaps setuid`, and the container was never created. Before running
+  podman, the install now checks the permissions of `/usr/bin/newuidmap` and
+  `/usr/bin/newgidmap` (setuid or file capabilities) and repairs them —
+  `setcap cap_setuid+ep` / `cap_setgid+ep`, `chmod u+s` as a fallback, remounting
+  `/usr` writable on ostree images —, installs `shadow-utils-subid` when both
+  helpers are missing and adds a subuid/subgid range to the user when it is
+  absent. If user namespaces stay unavailable, the container is created by
+  root's podman and the menu launcher opens the interface either way.
+
 ## [0.15.30] — 2026-12-01
 
 ### Changed

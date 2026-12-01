@@ -6,6 +6,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; le
 
 Version anglaise : [CHANGELOG_en.md](CHANGELOG_en.md)
 
+## [0.15.31] — 2026-12-01
+
+### Corrigé
+- **L'installation d'Open WebUI échouait sur `newuidmap`.** Lancé sous le compte
+  réel, podman s'arrêtait sur `newuidmap: write to uid_map failed: Operation not
+  permitted` / `cannot set up namespace using "/usr/bin/newuidmap": should have
+  setuid or have filecaps setuid`, et le conteneur n'était jamais créé. Avant de
+  lancer podman, l'installation vérifie désormais les droits de
+  `/usr/bin/newuidmap` et `/usr/bin/newgidmap` (setuid ou capacités de fichier)
+  et les répare — `setcap cap_setuid+ep` / `cap_setgid+ep`, `chmod u+s` en
+  secours, remontage de `/usr` en écriture sur les images ostree —, installe
+  `shadow-utils-subid` si les deux assistants manquent et ajoute une plage
+  subuid/subgid à l'utilisateur si elle est absente. Si les espaces de noms
+  utilisateur restent indisponibles, le conteneur est créé par le podman de
+  root et le lanceur du menu ouvre l'interface dans les deux cas.
+
 ## [0.15.30] — 2026-12-01
 
 ### Modifié

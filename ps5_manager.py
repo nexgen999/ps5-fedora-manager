@@ -25,6 +25,7 @@ import pwd
 import re
 import select
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -41,7 +42,7 @@ from typing import Any, Callable, Optional
 # ------------------------------------------------------------------------------
 APP_ID = "io.github.nexgen999.Ps5Manager"
 APP_NAME = "PS5 Fedora Manager"
-APP_VERSION = "0.15.30"
+APP_VERSION = "0.15.31"
 INSTALL_DIR = "/opt/ps5-manager"
 REPO_URL = os.environ.get(
     "PS5_MANAGER_REPO", "https://github.com/nexgen999/ps5-fedora-manager.git"
@@ -1581,16 +1582,17 @@ if hasattr(Adw, "AccentColor"):
 # Notes de version localisées (Adw.AboutDialog n'accepte que p, ul, ol, li, a)
 # ------------------------------------------------------------------------------
 _RELEASE_NOTES_TITLE = {
-    "fr": "Nouveautés de la 0.15.30",
-    "en": "What is new in 0.15.30",
-    "es": "Novedades de la 0.15.30",
-    "it": "Novità della 0.15.30",
-    "de": "Neu in 0.15.30",
-    "pt": "Novidades da 0.15.30",
+    "fr": "Nouveautés de la 0.15.31",
+    "en": "What is new in 0.15.31",
+    "es": "Novedades de la 0.15.31",
+    "it": "Novità della 0.15.31",
+    "de": "Neu in der 0.15.31",
+    "pt": "Novidades da 0.15.31",
 }
 
 _RELEASE_NOTES_ITEMS = {
     "fr": [
+        "0.15.31 : Open WebUI s'installe enfin — l'installation vérifie et répare newuidmap/newgidmap (setuid ou capacités) et la plage subuid/subgid avant de lancer podman, et bascule sur le podman de root si les espaces de noms utilisateur restent indisponibles",
         "0.15.30 : l'installation 1 clic de Forgejo confie le dossier /etc/forgejo et son app.ini au compte forgejo (0750 pour le dossier, 0640 pour le fichier) — le service lit enfin sa configuration et le changement de port la conserve",
         "0.15.29 : le mode Gaming (Gamescope) et son étape du setup 1 clic sont retirés sous KDE Plasma, où la session ne démarre pas de façon fiable ; GNOME, Cinnamon et Budgie restent pris en charge et la désinstallation reste disponible",
         "0.15.28 : la bascule vérifie que Gamescope tourne vraiment et note dans session-switch.log s'il manque au bout de 20 s — une session « démarrée » sans compositeur n'est plus confondue avec une bascule réussie",
@@ -1639,6 +1641,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : catégorie « Add Fedora Feature » (mobile, imprimantes &amp; scanners)",
     ],
     "en": [
+        "0.15.31: Open WebUI finally installs — the install checks and repairs newuidmap/newgidmap (setuid or capabilities) and the subuid/subgid range before running podman, and falls back to root's podman when user namespaces stay unavailable",
         "0.15.30: the Forgejo 1-click install now hands /etc/forgejo and its app.ini to the forgejo account (0750 on the folder, 0640 on the file) — the service can read its configuration and a port change keeps it",
         "0.15.29: Gaming Mode (Gamescope) and its 1-click setup step are removed on KDE Plasma, where the session does not start reliably; GNOME, Cinnamon and Budgie are still supported and uninstalling remains available",
         "0.15.28: the switch now checks that Gamescope really runs and records in session-switch.log when it is still missing after 20 s — a “started” session without a compositor is no longer mistaken for a successful switch",
@@ -1687,6 +1690,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4: “Add Fedora Feature” category (mobile, printers &amp; scanners)",
     ],
     "es": [
+        "0.15.31: Open WebUI por fin se instala — la instalación comprueba y repara newuidmap/newgidmap (setuid o capacidades) y el rango subuid/subgid antes de lanzar podman, y recurre al podman de root si los espacios de nombres de usuario siguen sin estar disponibles",
         "0.15.30: la instalación en 1 clic de Forgejo entrega la carpeta /etc/forgejo y su app.ini a la cuenta forgejo (0750 para la carpeta, 0640 para el archivo) — el servicio por fin lee su configuración y el cambio de puerto la conserva",
         "0.15.29: el modo Gaming (Gamescope) y su paso del setup de 1 clic se retiran en KDE Plasma, donde la sesión no arranca de forma fiable; GNOME, Cinnamon y Budgie siguen compatibles y la desinstalación sigue disponible",
         "0.15.28: el cambio comprueba que Gamescope esté realmente en marcha y lo anota en session-switch.log si sigue ausente a los 20 s — una sesión «iniciada» sin compositor ya no se confunde con un cambio correcto",
@@ -1735,6 +1739,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoría «Add Fedora Feature» (móvil, impresoras y escáneres)",
     ],
     "it": [
+        "0.15.31: Open WebUI finalmente si installa — l'installazione controlla e ripara newuidmap/newgidmap (setuid o capacità) e l'intervallo subuid/subgid prima di avviare podman, e passa al podman di root se gli spazi dei nomi utente restano indisponibili",
         "0.15.30: l'installazione in 1 clic di Forgejo assegna la cartella /etc/forgejo e il suo app.ini all'account forgejo (0750 per la cartella, 0640 per il file) — il servizio finalmente legge la sua configurazione e il cambio di porta la conserva",
         "0.15.29: la modalità Gaming (Gamescope) e il suo passo del setup in 1 clic vengono rimossi su KDE Plasma, dove la sessione non si avvia in modo affidabile; GNOME, Cinnamon e Budgie restano supportati e la disinstallazione resta disponibile",
         "0.15.28: il passaggio verifica che Gamescope sia davvero in esecuzione e lo annota in session-switch.log se manca ancora dopo 20 s — una sessione «avviata» senza compositor non viene più scambiata per un passaggio riuscito",
@@ -1783,6 +1788,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : categoria «Add Fedora Feature» (mobile, stampanti e scanner)",
     ],
     "de": [
+        "0.15.31: Open WebUI lässt sich endlich installieren – die Installation prüft und repariert newuidmap/newgidmap (setuid oder Fähigkeiten) sowie den subuid/subgid-Bereich, bevor podman startet, und weicht auf das podman von root aus, wenn Benutzer-Namespaces weiterhin fehlen",
         "0.15.30: Die 1-Klick-Installation von Forgejo übergibt den Ordner /etc/forgejo und seine app.ini an das Konto forgejo (0750 für den Ordner, 0640 für die Datei) – der Dienst liest endlich seine Konfiguration und ein Portwechsel erhält sie",
         "0.15.29: Der Gaming-Modus (Gamescope) und sein Schritt im 1-Klick-Setup entfallen unter KDE Plasma, wo die Sitzung nicht zuverlässig startet; GNOME, Cinnamon und Budgie bleiben unterstützt und die Deinstallation bleibt möglich",
         "0.15.28: Der Wechsel prüft, ob Gamescope wirklich läuft, und vermerkt in session-switch.log, wenn es nach 20 s noch fehlt — eine „gestartete“ Sitzung ohne Compositor gilt nicht mehr als erfolgreicher Wechsel",
@@ -1831,6 +1837,7 @@ _RELEASE_NOTES_ITEMS = {
         "0.4 : Kategorie „Add Fedora Feature“ (Mobilgeräte, Drucker &amp; Scanner)",
     ],
     "pt": [
+        "0.15.31: o Open WebUI instala-se finalmente — a instalação verifica e repara newuidmap/newgidmap (setuid ou capacidades) e o intervalo subuid/subgid antes de lançar o podman, e recorre ao podman de root se os espaços de nomes de utilizador continuarem indisponíveis",
         "0.15.30: a instalação em 1 clique do Forgejo entrega a pasta /etc/forgejo e o seu app.ini à conta forgejo (0750 para a pasta, 0640 para o ficheiro) — o serviço passa a ler a sua configuração e a mudança de porta preserva-a",
         "0.15.29: o modo Gaming (Gamescope) e o seu passo do setup de 1 clique são retirados no KDE Plasma, onde a sessão não arranca de forma fiável; GNOME, Cinnamon e Budgie continuam suportados e a desinstalação continua disponível",
         "0.15.28: a troca verifica se o Gamescope está realmente a correr e anota em session-switch.log se continuar ausente ao fim de 20 s — uma sessão «iniciada» sem compositor deixa de ser confundida com uma troca bem-sucedida",
@@ -12353,6 +12360,115 @@ def _ensure_ollama_ready(win: Ps5ManagerWindow, emit: Callable[[str], None]) -> 
     return _ollama_installed()
 
 
+PODMAN_SUBID_HELPERS: tuple[tuple[str, str], ...] = (
+    ("/usr/bin/newuidmap", "cap_setuid"),
+    ("/usr/bin/newgidmap", "cap_setgid"),
+)
+PODMAN_SUBID_FIRST = 524288
+PODMAN_SUBID_COUNT = 65536
+
+
+def _file_capability_set(path: str, capability: str) -> bool:
+    """Vrai quand `getcap` annonce la capacité demandée sur ce fichier."""
+    getcap = shutil.which("getcap")
+    if not getcap:
+        return False
+    try:
+        res = subprocess.run([getcap, path], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return capability in res.stdout
+
+
+def _subid_helpers_ready() -> bool:
+    """newuidmap/newgidmap présents et autorisés à écrire les tables d'uid."""
+    for path, capability in PODMAN_SUBID_HELPERS:
+        if not os.path.exists(path):
+            return False
+        if _file_capability_set(path, capability):
+            continue
+        try:
+            if os.stat(path).st_mode & stat.S_ISUID:
+                continue
+        except OSError:
+            return False
+        return False
+    return True
+
+
+def _subid_range_ready(user: str) -> bool:
+    """Vrai si /etc/subuid et /etc/subgid donnent au moins 65536 ids à `user`.
+
+    Format des fichiers : `utilisateur:premier_id:nombre`.
+    """
+    for path in ("/etc/subuid", "/etc/subgid"):
+        found = False
+        try:
+            with open(path, encoding="utf-8") as fh:
+                for line in fh:
+                    name, _sep, rest = line.partition(":")
+                    _start, _sep2, count = rest.partition(":")
+                    if name.strip() != user or not count.strip().isdigit():
+                        continue
+                    if int(count) >= PODMAN_SUBID_COUNT:
+                        found = True
+                        break
+        except OSError:
+            found = False
+        if not found:
+            return False
+    return True
+
+
+def _ensure_podman_userns(win: Ps5ManagerWindow, emit: Callable[[str], None]) -> bool:
+    """Prépare le podman sans root avant de créer le conteneur Open WebUI.
+
+    Lancé sous le compte réel, podman a besoin de `newuidmap`/`newgidmap`
+    (setuid ou capacités de fichier) et d'une plage subuid/subgid : sans eux il
+    s'arrête sur « newuidmap: write to uid_map failed: Operation not permitted »
+    ou « cannot set up namespace using /usr/bin/newuidmap ». Retourne False
+    quand le mode utilisateur reste impossible : l'appelant crée alors le
+    conteneur avec le podman de root (installation et données conservées).
+    """
+    if REAL_USER == "root":
+        return True
+    if any(not os.path.exists(path) for path, _cap in PODMAN_SUBID_HELPERS):
+        emit(_L("newuidmap/newgidmap absents : installation de shadow-utils…",
+                "newuidmap/newgidmap missing: installing shadow-utils…"))
+        for pkg in ("shadow-utils-subid", "shadow-utils"):
+            win.run_cmd_pty(["dnf", "install", "-y", pkg], emit)
+            if all(os.path.exists(path) for path, _cap in PODMAN_SUBID_HELPERS):
+                break
+    if not _subid_helpers_ready():
+        emit(_L("newuidmap/newgidmap sans setuid ni capacité : correction des droits…",
+                "newuidmap/newgidmap without setuid or capability: fixing permissions…"))
+        setcaps = [
+            ["setcap", "cap_setuid+ep", "/usr/bin/newuidmap"],
+            ["setcap", "cap_setgid+ep", "/usr/bin/newgidmap"],
+        ]
+        # Les deux commandes doivent tourner : `and` sauterait la seconde.
+        rc_uidmap = win.run_cmd_pty(setcaps[0], emit)
+        rc_gidmap = win.run_cmd_pty(setcaps[1], emit)
+        if rc_uidmap != 0 or rc_gidmap != 0:
+            win.run_cmd_pty(["chmod", "u+s", "/usr/bin/newuidmap", "/usr/bin/newgidmap"], emit)
+        if not _subid_helpers_ready():
+            # Images ostree : /usr est monté en lecture seule.
+            emit(_L("/usr en lecture seule : remontage en écriture le temps d'appliquer les capacités…",
+                    "/usr is read-only: remounting it writable to apply the capabilities…"))
+            win.run_cmd_pty(["mount", "-o", "remount,rw", "/usr"], emit)
+            for cmd in setcaps:
+                win.run_cmd_pty(cmd, emit)
+            if not _subid_helpers_ready():
+                win.run_cmd_pty(["chmod", "u+s", "/usr/bin/newuidmap", "/usr/bin/newgidmap"], emit)
+    if not _subid_range_ready(REAL_USER):
+        first = PODMAN_SUBID_FIRST
+        last = first + PODMAN_SUBID_COUNT - 1
+        emit(_L("Plage subuid/subgid absente pour %s : ajout de %d-%d…" % (REAL_USER, first, last),
+                "No subuid/subgid range for %s: adding %d-%d…" % (REAL_USER, first, last)))
+        win.run_cmd_pty(["usermod", "-v", f"{first}-{last}", "-w", f"{first}-{last}", REAL_USER], emit)
+    return _subid_helpers_ready() and _subid_range_ready(REAL_USER)
+
+
 def _create_openwebui_container(win: Ps5ManagerWindow, emit: Callable[[str], None], owner: str = "user") -> int:
     podman = _podman_bin() or "podman"
     return win.run_cmd_pty(
@@ -12910,18 +13026,21 @@ def _install_openwebui_desktop_entry(win: Ps5ManagerWindow, emit: Callable[[str]
         emit(_L("Avertissement : impossible de télécharger open-webui.png (icône générique utilisée).", "Warning: could not download open-webui.png (generic icon used)."))
 
     launcher_script = """#!/bin/sh
-if command -v podman >/dev/null 2>&1 && podman container exists open-webui 2>/dev/null; then
-    state=$(podman inspect -f '{{.State.Running}}' open-webui 2>/dev/null || echo false)
-    if [ "$state" != "true" ]; then
+# Le conteneur appartient à l'utilisateur (podman sans root) ou à root (repli
+# quand les espaces de noms utilisateur ne sont pas disponibles sur ce système).
+if command -v podman >/dev/null 2>&1; then
+    if podman container exists open-webui >/dev/null 2>&1; then
         podman start open-webui >/dev/null 2>&1 || true
-        i=0
-        while [ "$i" -lt 15 ]; do
-            curl -fsS http://127.0.0.1:8080 >/dev/null 2>&1 && break
-            sleep 1
-            i=$((i + 1))
-        done
+    elif sudo -n podman container exists open-webui >/dev/null 2>&1; then
+        sudo -n podman start open-webui >/dev/null 2>&1 || true
     fi
 fi
+i=0
+while [ "$i" -lt 20 ]; do
+    curl -fsS http://127.0.0.1:8080 >/dev/null 2>&1 && break
+    sleep 1
+    i=$((i + 1))
+done
 exec xdg-open "http://127.0.0.1:8080"
 """
     desktop_entry = f"""[Desktop Entry]
@@ -13063,9 +13182,18 @@ def _push_webui_actions(win: Ps5ManagerWindow) -> None:
             if not _podman_bin():
                 if win.run_cmd_pty(["dnf", "install", "-y", "podman"], emit) != 0:
                     return False, T("failed") % 1
-            cur_st, cur_owner = _podman_webui_context()
+            cur_st, _cur_owner = _podman_webui_context()
             if cur_st in ("missing", "no_podman"):
-                rc = _create_openwebui_container(win, emit, owner="user")
+                owner = "user"
+                if not _ensure_podman_userns(win, emit):
+                    owner = "root"
+                    emit(_L("Espaces de noms utilisateur indisponibles : conteneur créé par root (podman rootful).",
+                            "User namespaces unavailable: creating the container as root (rootful podman)."))
+                rc = _create_openwebui_container(win, emit, owner=owner)
+                if rc != 0 and owner == "user":
+                    emit(_L("Le conteneur n'a pas démarré en mode utilisateur : nouvel essai avec root…",
+                            "The container did not start as the user: retrying as root…"))
+                    rc = _create_openwebui_container(win, emit, owner="root")
                 if rc != 0:
                     return False, T("failed") % rc
             _install_openwebui_desktop_entry(win, emit)
